@@ -176,7 +176,7 @@ function renderDash() {
   const ost = days.find(x => x.date === today) || last;
   const ostTxt = ost && ost.ost != null ? `${Math.round(ost.ost)} кг` : "—";
   const plan = days.find(x => x.date >= today && x.zag > 0);
-  const planTxt = plan ? `${fmtDate(plan.date)} · ${Math.round(plan.zag)} кг` : "—";
+  const planTxt = plan ? `${fmtDate(plan.date)}<br>${Math.round(plan.zag)} кг` : "—";
 
   document.getElementById("cards").innerHTML = `
     <div class="cards">
