@@ -26,15 +26,12 @@ header{background:linear-gradient(135deg,#c2600c,#9a4508);color:#fff;
 header b{font-size:1.05rem;letter-spacing:.2px}
 header .when{font-size:.9rem;opacity:.9}
 main{flex:1;padding:14px 14px 20px}
-.cards{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+.cards{display:grid;gap:10px;margin-bottom:16px}
 .card{background:#fff;border-radius:16px;padding:14px 16px;
-      box-shadow:0 1px 4px rgba(0,0,0,.10)}
-.card .v{font-size:1.3rem;font-weight:800;color:#b45309;line-height:1.2}
-.card .l{font-size:.82rem;color:#8a8378;margin-top:2px}
-.card.big{grid-column:1/-1;display:flex;align-items:baseline;
-          justify-content:space-between}
-.card.big .v{font-size:2.4rem}
-.card.big .l{margin:0;font-size:.9rem}
+      box-shadow:0 1px 4px rgba(0,0,0,.10);display:flex;
+      align-items:baseline;gap:10px;flex-wrap:wrap}
+.card .v{font-size:1.35rem;font-weight:800;color:#b45309;line-height:1.2}
+.card .l{font-size:.9rem;color:#8a8378}
 h2{color:#92400e;font-size:1rem;margin:18px 0 8px}
 table{border-collapse:collapse;width:100%;background:#fff;border-radius:14px;
       overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.10);font-size:.8rem}
@@ -176,16 +173,16 @@ function renderDash() {
   const ost = days.find(x => x.date === today) || last;
   const ostTxt = ost && ost.ost != null ? `${Math.round(ost.ost)} кг` : "—";
   const plan = days.find(x => x.date >= today && x.zag > 0);
-  const planTxt = plan ? `${fmtDate(plan.date)}<br>${Math.round(plan.zag)} кг` : "—";
+  const planTxt = plan ? `${fmtDate(plan.date)} · ${Math.round(plan.zag)} кг` : "—";
 
   document.getElementById("cards").innerHTML = `
     <div class="cards">
-      <div class="card big"><div class="v">${ostTxt}</div>
-        <div class="l">угля в бункере</div></div>
-      <div class="card"><div class="v">${leftTxt}</div>
-        <div class="l">хватит ${leftSub}</div></div>
-      <div class="card"><div class="v">${planTxt}</div>
-        <div class="l">ближайшая догрузка</div></div>
+      <div class="card"><span class="v">${ostTxt}</span>
+        <span class="l">угля в бункере</span></div>
+      <div class="card"><span class="v">${leftTxt}</span>
+        <span class="l">хватит ${leftSub}</span></div>
+      <div class="card"><span class="v">${planTxt}</span>
+        <span class="l">ближайшая догрузка</span></div>
     </div>`;
 
   const near = days.filter(x => x.kind === "forecast");   // жёлтые ячейки
