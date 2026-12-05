@@ -77,7 +77,6 @@ button:disabled{background:#d6d3d1}
 
 <section id="page-dash" class="on">
   <div id="cards"></div>
-  <h2>Прогноз (жёлтые ячейки)</h2>
   <div id="near"></div>
   <p class="muted" id="gen"></p>
 </section>
@@ -189,7 +188,7 @@ function renderDash() {
         <div class="l">ближайшая догрузка</div></div>
     </div>`;
 
-  const near = days.filter(x => x.date >= today && x.td != null);
+  const near = days.filter(x => x.kind === "forecast");   // жёлтые ячейки
   document.getElementById("near").innerHTML = `<table>
     <tr><th>Дата</th><th>Т° д/н</th><th>Расход</th><th>Загрузка</th><th>Остаток</th></tr>
     ${near.map(x => `
