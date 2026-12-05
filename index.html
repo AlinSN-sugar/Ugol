@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#b45309">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Уголь</title>
+<style>
+*{-webkit-tap-highlight-color:transparent;box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f5f1ea;
+     color:#292524;padding:env(safe-area-inset-top) env(safe-area-inset-right)
+     env(safe-area-inset-bottom) env(safe-area-inset-left)}
+header{background:linear-gradient(135deg,#c2600c,#9a4508);color:#fff;
+       padding:14px 16px;display:flex;justify-content:space-between;
+       align-items:center;box-shadow:0 2px 8px rgba(0,0,0,.18);
+       position:sticky;top:0;z-index:5}
+header b{font-size:1.05rem;letter-spacing:.2px}
+header .when{font-size:.9rem;opacity:.9}
+main{max-width:640px;margin:0 auto;padding:14px 14px 96px}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+.card{background:#fff;border-radius:16px;padding:14px 16px;
+      box-shadow:0 1px 4px rgba(0,0,0,.10)}
+.card .v{font-size:1.45rem;font-weight:800;color:#b45309;line-height:1.2}
+.card .l{font-size:.82rem;color:#8a8378;margin-top:2px}
+.card.big{grid-column:1/-1;display:flex;align-items:baseline;
+          justify-content:space-between}
+.card.big .v{font-size:2.4rem}
+.card.big .l{margin:0;font-size:.9rem}
+h2{color:#92400e;font-size:1rem;margin:18px 0 8px}
+table{border-collapse:collapse;width:100%;background:#fff;border-radius:14px;
+      overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.10);font-size:.95rem}
+th,td{padding:11px 10px;text-align:right;border-bottom:1px solid #f5f5f4}
+th:first-child,td:first-child{text-align:left}
+th{background:#fef3c7;color:#92400e;font-weight:600;font-size:.85rem}
+tr:last-child td{border-bottom:0}
+td.today{color:#b45309;font-weight:700}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;display:flex;
+    box-shadow:0 -2px 10px rgba(0,0,0,.12);
+    padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav a{flex:1;text-align:center;text-decoration:none;color:#8a8378;
+      font-size:.72rem;font-weight:600;padding:7px 0 8px}
+nav a span{display:block;font-size:1.4rem;margin-bottom:1px}
+nav a.on{color:#b45309}
+section{display:none}
+section.on{display:block}
+form{background:#fff;border-radius:16px;padding:16px;
+     box-shadow:0 1px 4px rgba(0,0,0,.10);display:grid;gap:12px}
+label{font-size:.85rem;color:#8a8378;font-weight:600}
+input,select{font-size:1.05rem;padding:12px;border:1px solid #d6d3d1;
+             border-radius:10px;width:100%;background:#fafaf9;color:#292524}
+button{background:#b45309;color:#fff;border:0;border-radius:12px;
+       padding:14px;font-size:1.05rem;font-weight:700}
+button:active{background:#92400e}
+button:disabled{background:#d6d3d1}
+.ok{background:#ecfdf5;color:#065f46;border-radius:10px;padding:10px 14px;
+    font-size:.9rem}
+.err{background:#fef2f2;color:#991b1b;border-radius:10px;padding:10px 14px;
+     font-size:.9rem}
+.muted{color:#8a8378;font-size:.85rem}
+.chip{display:inline-block;background:#fff;border-radius:999px;padding:6px 12px;
+      margin:2px;font-size:.85rem;box-shadow:0 1px 3px rgba(0,0,0,.10)}
+</style>
+</head>
+<body>
+<header><b>🔥 Уголь</b><span class="when" id="when"></span></header>
+<main>
+
+<section id="page-dash" class="on">
+  <div id="cards"></div>
+  <h2>Ближайшие дни</h2>
+  <div id="near"></div>
+  <p class="muted" id="gen"></p>
+</section>
+
+<section id="page-input">
+  <form id="f">
+    <h2 style="margin:0">Запись с телефона</h2>
+    <div>
+      <label>Что записать</label>
+      <select id="kind">
+        <option value="load">Загрузка угля в бункер</option>
+        <option value="ostatok">Замер остатка в бункере</option>
+      </select>
+    </div>
+    <div>
+      <label>Дата</label>
+      <input type="date" id="d">
+    </div>
+    <div>
+      <label>Килограммов</label>
+      <input type="number" id="v" inputmode="decimal" step="1" min="1"
+             placeholder="например 100">
+    </div>
+    <button id="send">Записать</button>
+    <div id="msg"></div>
+    <details>
+      <summary class="muted">Настройки (токен GitHub — один раз)</summary>
+      <p class="muted">Токен нужен, чтобы запись попала в репозиторий.
+      Создайте на github.com токен (Settings → Developer settings →
+      Fine-grained tokens) с доступом к репозиторию Ugol и правом
+      Contents: Read and write, вставьте сюда.</p>
+      <input type="password" id="token" placeholder="github token">
+      <button type="button" id="savetoken" style="margin-top:8px">Сохранить токен</button>
+      <div id="tmsg"></div>
+    </details>
+  </form>
+</section>
+
+<section id="page-hist">
+  <h2>Точность прогноза (|прогноз − факт|)</h2>
+  <div id="acc"></div>
+  <h2>История: факт и какие были прогнозы</h2>
+  <div id="hist"></div>
+  <p class="muted">Чем больше накопится фактов, тем честнее цифры точности.</p>
+</section>
+
+</main>
+<nav>
+<a href="#dash" data-p="dash" class="on"><span>🔥</span>Бункер</a>
+<a href="#input" data-p="input"><span>✏️</span>Ввод</a>
+<a href="#hist" data-p="hist"><span>📊</span>История</a>
+</nav>
+
+<script>
+const REPO = "AlinSN-sugar/Ugol";
+const BRANCH = "master";
+let DASH = null;
+
+function fmtDate(iso, withYear) {
+  const [y, m, d] = iso.split("-");
+  return withYear ? `${d}.${m}.${y}` : `${d}.${m}`;
+}
+
+// --- вкладки ---
+function show(p) {
+  document.querySelectorAll("section").forEach(s => s.classList.remove("on"));
+  document.getElementById("page-" + p).classList.add("on");
+  document.querySelectorAll("nav a").forEach(a =>
+    a.classList.toggle("on", a.dataset.p === p));
+}
+document.querySelectorAll("nav a").forEach(a =>
+  a.addEventListener("click", e => { e.preventDefault(); show(a.dataset.p); }));
+window.addEventListener("hashchange", () =>
+  show((location.hash || "#dash").slice(1)));
+show((location.hash || "#dash").slice(1));
+
+// --- дашборд ---
+function esc(s) { const d = document.createElement("div"); d.textContent = s; return d.innerHTML; }
+
+function renderDash() {
+  const days = DASH.days || [];
+  const today = new Date().toISOString().slice(0, 10);
+  const fact = days.filter(x => x.kind === "fact");
+  const fcst = days.filter(x => x.kind === "forecast");
+  const last = fact[fact.length - 1];
+
+  // на сколько дней хватит: остаток / средний расход ближайших 7 дней
+  const ras = fcst.slice(0, 7).map(x => x.ras).filter(v => v > 0);
+  let leftTxt = "—", leftSub = "";
+  if (last && ras.length) {
+    const left = last.ost / (ras.reduce((a, b) => a + b, 0) / ras.length);
+    leftTxt = `${Math.floor(left)} дн.`;
+    const until = new Date(Date.now() + left * 864e5);
+    leftSub = `≈ до ${until.toLocaleDateString("ru-RU")}`;
+  }
+  const ost = days.find(x => x.date === today) || last;
+  const ostTxt = ost && ost.ost != null ? `${Math.round(ost.ost)} кг` : "—";
+  const plan = days.find(x => x.date >= today && x.zag > 0);
+  const planTxt = plan ? `${fmtDate(plan.date)} · ${Math.round(plan.zag)} кг` : "—";
+
+  document.getElementById("cards").innerHTML = `
+    <div class="cards">
+      <div class="card big"><div class="v">${ostTxt}</div>
+        <div class="l">угля в бункере</div></div>
+      <div class="card"><div class="v">${leftTxt}</div>
+        <div class="l">хватит ${leftSub}</div></div>
+      <div class="card"><div class="v">${planTxt}</div>
+        <div class="l">ближайшая догрузка</div></div>
+    </div>`;
+
+  const near = days.filter(x => x.date >= today).slice(0, 7);
+  document.getElementById("near").innerHTML = `<table>
+    <tr><th>Дата</th><th>Т° д/н</th><th>Расход</th><th>Загрузка</th><th>Остаток</th></tr>
+    ${near.filter(x => x.td != null).map(x => `
+      <tr><td class="${x.date === today ? "today" : ""}">${fmtDate(x.date)}${x.date === today ? " · сегодня" : ""}</td>
+      <td>${Math.round(x.td)} / ${Math.round(x.tn)}</td>
+      <td>${Math.round(x.ras)}</td><td>${Math.round(x.zag)}</td>
+      <td>${Math.round(x.ost)}</td></tr>`).join("")}</table>`;
+
+  document.getElementById("gen").textContent =
+    `Данные на ${fmtDate(DASH.generated, true).slice(0, 5)} ` +
+    `${DASH.generated.slice(11, 16)} · обновляются после запуска obnovlenie.py на ПК`;
+  document.getElementById("when").textContent =
+    new Date().toLocaleDateString("ru-RU");
+}
+
+// --- история ---
+function renderHist() {
+  const acc = DASH.accuracy || {};
+  document.getElementById("acc").innerHTML = Object.entries(acc).map(([k, v]) =>
+    `<span class="chip">${esc(k)}: ${v[0] != null ? v[0] + "° (" + v[1] + ")" : "копится"}</span>`
+  ).join("");
+  const rows = (DASH.history || []).map(r => {
+    const fact = r.fact ? `${r.fact[0].toFixed(1)} / ${r.fact[1].toFixed(1)}` : "—";
+    const fcst = (r.fcst || []).slice(0, 3).map(([run, td, tn]) =>
+      `${td.toFixed(1)} / ${tn.toFixed(1)} <span class="muted">(${fmtDate(run)})</span>`
+    ).join("<br>") || "—";
+    return `<tr><td>${fmtDate(r.date)}</td><td>${fact}</td>
+            <td style="text-align:left">${fcst}</td></tr>`;
+  }).join("");
+  document.getElementById("hist").innerHTML = `<table>
+    <tr><th>Дата</th><th>Факт Тд/Тн</th><th>Прогнозы (запуски)</th></tr>${rows}</table>`;
+}
+
+async function load() {
+  try {
+    const r = await fetch(`dashboard.json?t=${Date.now()}`);
+    if (!r.ok) throw 0;
+    DASH = await r.json();
+    renderDash();
+    renderHist();
+  } catch (e) {
+    document.getElementById("cards").innerHTML =
+      `<p class="muted">Данных ещё нет — запустите obnovlenie.py на ПК.</p>`;
+  }
+}
+load();
+
+// --- ввод с телефона через GitHub API ---
+const GH = `https://api.github.com/repos/${REPO}/contents/manual_entries.csv`;
+
+async function ghGet() {                       // текущий файл + sha
+  const r = await fetch(`${GH}?t=${Date.now()}`,
+    { headers: { Authorization: `Bearer ${localStorage.gh_token}` } });
+  if (r.status === 404) return { content: "", sha: null };
+  if (!r.ok) throw new Error(`GitHub: ${r.status}`);
+  const j = await r.json();
+  return { content: atob(j.content.replace(/\n/g, "")), sha: j.sha };
+}
+
+document.getElementById("savetoken").addEventListener("click", () => {
+  localStorage.gh_token = document.getElementById("token").value.trim();
+  document.getElementById("tmsg").innerHTML =
+    `<span class="ok">Токен сохранён в этом браузере</span>`;
+});
+
+document.getElementById("f").addEventListener("submit", async e => {
+  e.preventDefault();
+  const msg = document.getElementById("msg");
+  const kind = document.getElementById("kind").value;
+  const d = document.getElementById("d").value;
+  const v = parseFloat(document.getElementById("v").value.replace(",", "."));
+  if (!d || !(v > 0)) {
+    msg.innerHTML = `<span class="err">Проверьте дату и число</span>`; return;
+  }
+  if (!localStorage.gh_token) {
+    msg.innerHTML = `<span class="err">Сначала сохраните токен GitHub
+      (раскройте «Настройки» ниже)</span>`; return;
+  }
+  const btn = document.getElementById("send");
+  btn.disabled = true;
+  try {
+    const { content, sha } = await ghGet();
+    const body = content + `${d};${kind};${v}\n`;
+    const r = await fetch(GH, {
+      method: "PUT",
+      headers: { Authorization: `Bearer ${localStorage.gh_token}`,
+                 "Content-Type": "application/json" },
+      body: JSON.stringify({
+        message: `запись с телефона: ${d} ${kind} ${v}`,
+        content: btoa(unescape(encodeURIComponent(body))),
+        branch: BRANCH, sha
+      })
+    });
+    if (!r.ok) throw new Error(`GitHub: ${r.status}`);
+    msg.innerHTML = `<span class="ok">✔ Записано: ${v} кг, ${d}.
+      Попадёт в таблицу при следующем запуске obnovlenie.py на ПК.</span>`;
+    document.getElementById("v").value = "";
+  } catch (err) {
+    msg.innerHTML = `<span class="err">Не отправилось: ${esc(String(err))}</span>`;
+  }
+  btn.disabled = false;
+});
+</script>
+</body>
+</html>
