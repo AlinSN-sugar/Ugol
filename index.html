@@ -74,6 +74,14 @@ button:disabled{background:#d6d3d1}
 .muted{color:#8a8378;font-size:.85rem}
 .warn{display:block;background:#fef9c3;color:#713f12;border-radius:10px;
       padding:10px 14px;font-size:.85rem;margin:0 0 10px;line-height:1.35}
+td.edit{text-decoration:underline dotted #a8a29e;text-underline-offset:3px;
+        cursor:pointer}
+#ov{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;
+    align-items:center;justify-content:center;z-index:50}
+#ov.on{display:flex}
+#dlg{background:#fff;border-radius:16px;padding:18px;width:min(320px,88vw);
+     box-shadow:0 10px 40px rgba(0,0,0,.3);display:grid;gap:10px}
+#dlg b{font-size:1rem}
 .chip{display:inline-block;background:#fff;border-radius:999px;padding:6px 12px;
       margin:2px;font-size:.85rem;box-shadow:0 1px 3px rgba(0,0,0,.10)}
 </style>
@@ -90,6 +98,8 @@ button:disabled{background:#d6d3d1}
   <button id="refresh" style="width:100%;margin-top:14px;padding:10px;
           font-size:.95rem">⟳ Обновить погоду</button>
   <p class="muted" id="gen"></p>
+  <p class="muted" style="margin-top:2px">✏️ Нажмите на «Загрузку» или
+  «Остаток» в таблице, чтобы записать значение</p>
 </section>
 
 <section id="page-input">
@@ -139,6 +149,17 @@ button:disabled{background:#d6d3d1}
 </section>
 
 </main>
+<div id="ov"><div id="dlg">
+  <b id="dlgTitle"></b>
+  <div><label>Килограммов</label>
+    <input type="number" id="dlgV" inputmode="decimal" step="1" min="1"></div>
+  <div id="dlgTmRow" style="display:none"><label>Время замера</label>
+    <input type="time" id="dlgTm" value="12:00"></div>
+  <button id="dlgSave">Записать</button>
+  <button type="button" id="dlgCancel"
+          style="background:#8a8378">Отмена</button>
+  <div id="dlgMsg"></div>
+</div></div>
 <nav>
 <a href="#dash" data-p="dash" class="on"><span>🔥</span>Бункер</a>
 <a href="#input" data-p="input"><span>✏️</span>Ввод</a>
@@ -287,8 +308,9 @@ function renderDash() {
                   (x.date === today ? "today" : "");
       return `<tr class="${cls.trim()}"><td>${fmtDate(x.date)}</td>
       <td>${Math.round(x.td)} / ${Math.round(x.tn)}</td>
-      <td>${Math.round(x.ras)}</td><td>${Math.round(x.zag)}</td>
-      <td>${Math.round(x.ost)}</td></tr>`;}).join("")}</table>`;
+      <td>${Math.round(x.ras)}</td>
+      <td class="edit" data-d="${x.date}" data-k="load">${Math.round(x.zag)}</td>
+      <td class="edit" data-d="${x.date}" data-k="ostatok">${Math.round(x.ost)}</td></tr>`;}).join("")}</table>`;
 
   document.getElementById("gen").textContent =
     `Данные на ${fmtDate(DASH.generated.slice(0, 10))} ` +
@@ -555,6 +577,66 @@ document.getElementById("f").addEventListener("submit", async e => {
     msg.innerHTML = `<span class="ok">✔ Записано: ${v} кг, ${fmtDate(d)}.
       Попадёт в таблицу при следующем запуске obnovlenie.py на ПК.</span>`;
     document.getElementById("v").value = "";
+  } catch (err) {
+    msg.innerHTML = `<span class="err">Не отправилось: ${esc(String(err))}</span>`;
+  }
+  btn.disabled = false;
+});
+
+// --- ввод прямо в таблице: тап по ячейке «Загрузка»/«Остаток» ---
+let editD = null, editK = null;
+const ov = document.getElementById("ov");
+
+document.getElementById("near").addEventListener("click", e => {
+  const td = e.target.closest("td.edit");
+  if (!td) return;
+  editD = td.dataset.d; editK = td.dataset.k;
+  document.getElementById("dlgTitle").textContent =
+    (editK === "load" ? "Загрузка угля" : "Замер остатка") +
+    " — " + fmtDate(editD);
+  document.getElementById("dlgTmRow").style.display =
+    editK === "ostatok" ? "" : "none";
+  document.getElementById("dlgV").value = "";
+  document.getElementById("dlgMsg").innerHTML = "";
+  ov.classList.add("on");
+  document.getElementById("dlgV").focus();
+});
+document.getElementById("dlgCancel").addEventListener("click",
+  () => ov.classList.remove("on"));
+ov.addEventListener("click", e => {
+  if (e.target === ov) ov.classList.remove("on");
+});
+document.getElementById("dlgSave").addEventListener("click", async () => {
+  const msg = document.getElementById("dlgMsg");
+  const v = parseFloat(document.getElementById("dlgV").value.replace(",", "."));
+  if (!(v > 0)) {
+    msg.innerHTML = `<span class="err">Введите число</span>`; return;
+  }
+  if (!localStorage.gh_token) {
+    msg.innerHTML = `<span class="err">Сначала сохраните токен GitHub —
+      вкладка «Ввод», раздел «Настройки»</span>`; return;
+  }
+  const btn = document.getElementById("dlgSave");
+  btn.disabled = true;
+  try {
+    const { content, sha } = await ghGet();
+    const tm = document.getElementById("dlgTm").value || "12:00";
+    const line =
+      `${editD};${editK};${v}${editK === "ostatok" ? ";" + tm : ""}\n`;
+    const r = await fetch(GH, {
+      method: "PUT",
+      headers: { Authorization: `Bearer ${localStorage.gh_token}`,
+                 "Content-Type": "application/json" },
+      body: JSON.stringify({
+        message: `запись с телефона: ${editD} ${editK} ${v}`,
+        content: btoa(unescape(encodeURIComponent(content + line))),
+        branch: BRANCH, sha
+      })
+    });
+    if (!r.ok) throw new Error("GitHub: " + r.status);
+    applyEntries(line);          // мгновенно показать в таблице
+    renderDash();
+    ov.classList.remove("on");
   } catch (err) {
     msg.innerHTML = `<span class="err">Не отправилось: ${esc(String(err))}</span>`;
   }
