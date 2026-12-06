@@ -97,8 +97,7 @@ td.edit{text-decoration:underline dotted #a8a29e;text-underline-offset:3px;
 <section id="page-dash" class="on">
   <div id="cards"></div>
   <div id="warn"></div>
-  <div id="near"></div>
-  <h2 style="margin:16px 0 8px">Прошедшие дни</h2>
+  <h2 style="margin:16px 0 8px">Прогноз и прошедшие дни</h2>
   <div class="scroll" id="past"></div>
   <button id="refresh" style="width:100%;margin-top:14px;padding:10px;
           font-size:.95rem">⟳ Обновить погоду</button>
@@ -273,8 +272,6 @@ function renderDash() {
         <div class="l">догрузка ${plan ? fmtDate(plan.date) : ""}</div></div>
     </div>`;
 
-  const near = days.filter(x => x.kind === "forecast");   // жёлтые ячейки
-
   // план уже пересчитан: загрузки, до которых не хватит угля, перенесены
   // на день раньше; предупреждение остаётся только для «сегодня» (перенести
   // некуда — предыдущий день уже факт)
@@ -296,18 +293,6 @@ function renderDash() {
      ...notes.map(n => `<span class="warn" style="background:#ecfdf5;
         color:#065f46">ℹ ${n}</span>`)].join("");
 
-  document.getElementById("near").innerHTML = `<table>
-    <tr><th>Дата</th><th>Т° д/н</th><th>Расход</th><th>Загрузка</th><th>Остаток</th></tr>
-    ${near.map(x => {
-      const wd = new Date(x.date + "T12:00:00").getDay();
-      const cls = (wd === 0 || wd === 6 ? "we " : "") +
-                  (x.date === today ? "today" : "");
-      return `<tr class="${cls.trim()}"><td>${fmtDate(x.date)}</td>
-      <td>${Math.round(x.td)} / ${Math.round(x.tn)}</td>
-      <td>${Math.round(x.ras)}</td>
-      <td class="edit" data-d="${x.date}" data-k="load">${Math.round(x.zag)}</td>
-      <td class="edit" data-d="${x.date}" data-k="ostatok">${Math.round(x.ost)}</td></tr>`;}).join("")}</table>`;
-
   document.getElementById("gen").textContent =
     `Данные на ${fmtDate(DASH.generated.slice(0, 10))} ` +
     `${DASH.generated.slice(11, 16)} · ` +
@@ -319,19 +304,28 @@ function renderDash() {
 
 // --- история ---
 function renderPast() {
-  // прошедшие дни — прокручиваемый список, новые даты сверху
+  // единый прокручиваемый список: прогноз (сегодня и далее, ячейки
+  // «Загрузка»/«Остаток» нажимные) + прошедшие дни, новые даты сверху
   const today = new Date().toISOString().slice(0, 10);
-  const fact = (DASH.days || []).filter(x => x.kind === "fact").slice().reverse();
+  const rowOf = (x, editable) => {
+    const wd = new Date(x.date + "T12:00:00").getDay();
+    const cls = (wd === 0 || wd === 6 ? "we " : "") +
+                (x.date === today ? "today" : "");
+    const val = k => k === "load" ? x.zag : x.ost;
+    const ed = k => editable
+      ? `<td class="edit" data-d="${x.date}" data-k="${k}">${Math.round(val(k))}</td>`
+      : `<td>${val(k) != null ? Math.round(val(k)) : "—"}</td>`;
+    return `<tr class="${cls.trim()}"><td>${fmtDate(x.date, true)}</td>
+      <td>${Math.round(x.td)} / ${Math.round(x.tn)}</td>
+      <td>${Math.round(x.ras)}</td>${ed("load")}${ed("ostatok")}</tr>`;
+  };
   document.getElementById("past").innerHTML = `<table>
     <tr><th>Дата</th><th>Т° д/н</th><th>Расход</th><th>Загрузка</th><th>Остаток</th></tr>
-    ${fact.map(x => {
-      const wd = new Date(x.date + "T12:00:00").getDay();
-      const cls = (wd === 0 || wd === 6 ? "we " : "") +
-                  (x.date === today ? "today" : "");
-      return `<tr class="${cls.trim()}"><td>${fmtDate(x.date, true)}</td>
-      <td>${Math.round(x.td)} / ${Math.round(x.tn)}</td>
-      <td>${Math.round(x.ras)}</td><td>${Math.round(x.zag)}</td>
-      <td>${Math.round(x.ost)}</td></tr>`;}).join("")}</table>`;
+    ${(DASH.days || []).filter(x => x.kind === "forecast")
+       .map(x => rowOf(x, true)).join("")}
+    ${(DASH.days || []).filter(x => x.kind === "fact").slice().reverse()
+       .map(x => rowOf(x, false)).join("")}
+  </table>`;
 }
 async function load() {
   try {
@@ -583,7 +577,7 @@ document.getElementById("f").addEventListener("submit", async e => {
 let editD = null, editK = null;
 const ov = document.getElementById("ov");
 
-document.getElementById("near").addEventListener("click", e => {
+document.getElementById("past").addEventListener("click", e => {
   const td = e.target.closest("td.edit");
   if (!td) return;
   editD = td.dataset.d; editK = td.dataset.k;
