@@ -85,6 +85,8 @@ button:disabled{background:#d6d3d1}
 <section id="page-dash" class="on">
   <div id="cards"></div>
   <div id="near"></div>
+  <button id="refresh" style="width:100%;margin-top:14px;padding:10px;
+          font-size:.95rem">⟳ Обновить погоду</button>
   <p class="muted" id="gen"></p>
 </section>
 
@@ -142,6 +144,7 @@ button:disabled{background:#d6d3d1}
 const REPO = "AlinSN-sugar/Ugol";
 const BRANCH = "master";
 let DASH = null;
+let liveAt = null;   // когда погода обновлялась прямо в приложении
 
 function fmtDate(iso, withYear) {
   const [y, m, d] = iso.split("-");
@@ -174,13 +177,14 @@ function renderDash() {
   // на сколько дней хватит: остаток / средний расход ближайших 7 дней
   const ras = fcst.slice(0, 7).map(x => x.ras).filter(v => v > 0);
   let leftTxt = "—", leftSub = "";
-  if (last && ras.length) {
-    const left = last.ost / (ras.reduce((a, b) => a + b, 0) / ras.length);
+  const ost = days.find(x => x.date === today) || last;
+  const ost0 = ost && ost.ost != null ? ost : last;
+  if (ost0 && ras.length) {
+    const left = ost0.ost / (ras.reduce((a, b) => a + b, 0) / ras.length);
     leftTxt = `${Math.floor(left)} дн.`;
     const until = new Date(Date.now() + left * 864e5);
     leftSub = `≈ до ${until.toLocaleDateString("ru-RU")}`;
   }
-  const ost = days.find(x => x.date === today) || last;
   const ostTxt = ost && ost.ost != null ? `${Math.round(ost.ost)} кг` : "—";
   const plan = days.find(x => x.date >= today && x.zag > 0);
   const planKg = plan ? `${Math.round(plan.zag)} кг` : "—";
@@ -209,7 +213,9 @@ function renderDash() {
 
   document.getElementById("gen").textContent =
     `Данные на ${fmtDate(DASH.generated.slice(0, 10))} ` +
-    `${DASH.generated.slice(11, 16)} · обновляются после запуска obnovlenie.py на ПК`;
+    `${DASH.generated.slice(11, 16)} · ` +
+    (liveAt ? `погода обновлена ${liveAt} в приложении`
+            : `обновляются после запуска obnovlenie.py на ПК`);
   document.getElementById("when").textContent =
     new Date().toLocaleDateString("ru-RU");
 }
@@ -237,6 +243,7 @@ async function load() {
     const r = await fetch(`dashboard.json?t=${Date.now()}`);
     if (!r.ok) throw 0;
     DASH = await r.json();
+    restoreLive();
     renderDash();
     renderHist();
   } catch (e) {
@@ -245,6 +252,110 @@ async function load() {
   }
 }
 load();
+
+// --- обновление прогноза погоды прямо в приложении (Open-Meteo) ---
+// тот же алгоритм, что в obnovlenie.py: 5 моделей, поправка каждой к rp5,
+// медиана по часам, Тд 9–18 / Тн 21–08, расход = k·(A + B·(Tдом − Тср)).
+function median(a) {
+  const s = [...a].sort((x, y) => x - y), m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+
+function applyLiveDays(days) { DASH.days = days; }
+
+function restoreLive() {
+  try {
+    const saved = JSON.parse(localStorage.dash_live || "null");
+    if (saved && saved.base === DASH.generated) {
+      applyLiveDays(saved.days);
+      liveAt = saved.atTime;
+    }
+  } catch (e) { /* нет сохранённого — не страшно */ }
+}
+
+document.getElementById("refresh").addEventListener("click", refreshWeather);
+
+async function refreshWeather() {
+  const btn = document.getElementById("refresh"),
+        gen = document.getElementById("gen");
+  const P = DASH.params;
+  if (!P || !P.models) {
+    gen.textContent = "Сначала один запуск obnovlenie.py на ПК (обновлённой версии).";
+    return;
+  }
+  btn.disabled = true;
+  gen.textContent = "Обновляю прогноз погоды…";
+  try {
+    const url = `https://api.open-meteo.com/v1/forecast` +
+      `?latitude=${P.lat}&longitude=${P.lon}&hourly=temperature_2m` +
+      `&models=${P.models.join(",")}&timezone=Asia%2FKrasnoyarsk` +
+      `&forecast_days=${P.fcst_days || 16}`;
+    const r = await fetch(url);
+    if (!r.ok) throw new Error("Open-Meteo: " + r.status);
+    const h = (await r.json()).hourly;
+
+    // каждая модель → {дата: [(час, T с поправкой), ...]}
+    const per = {};
+    for (const m of P.models) {
+      const vals = h["temperature_2m_" + m];
+      if (!vals) continue;
+      const b = (P.bias && P.bias[m]) || 0;
+      const byd = {};
+      h.time.forEach((ts, i) => {
+        const t = vals[i];
+        if (t == null || t <= -90) return;
+        const d = ts.slice(0, 10), hr = +ts.slice(11, 13);
+        (byd[d] = byd[d] || []).push([hr, t + b]);
+      });
+      per[m] = byd;
+    }
+    if (!Object.keys(per).length) throw new Error("модели не вернули данные");
+
+    // ансамбль: каждый час — медиана моделей
+    const hh = {};
+    for (const byd of Object.values(per))
+      for (const [d, arr] of Object.entries(byd))
+        for (const [hr, t] of arr)
+          ((hh[d] = hh[d] || {})[hr] = hh[d][hr] || []).push(t);
+    const ens = {};
+    for (const [d, obj] of Object.entries(hh))
+      ens[d] = Object.entries(obj).sort((a, b) => a[0] - b[0])
+                .map(([hr, ts]) => [+hr, median(ts)]);
+    const avg = a => a.reduce((s, x) => s + x[1], 0) / a.length;
+    const tdOf = arr => { const d = arr.filter(([h]) => h >= 9 && h <= 18);
+                          return d.length ? +avg(d).toFixed(1) : null; };
+    const tnOf = arr => { const n = arr.filter(([h]) => h <= 8 || h >= 21);
+                          return n.length ? +avg(n).toFixed(1) : null; };
+
+    // пересчёт: температуры, расход, каскад остатков от последнего факта
+    const F = P.formula || { A: 10.08, B: 1.72, tin: 24 };
+    const k = DASH.k || 1;
+    let prevOst = null, touched = 0;
+    for (const x of DASH.days) {
+      if (x.kind === "fact") { prevOst = x.ost; continue; }
+      if (x.kind !== "forecast" || !ens[x.date] || prevOst == null) continue;
+      const td = tdOf(ens[x.date]), tn = tnOf(ens[x.date]);
+      if (td == null || tn == null) continue;
+      x.td = td; x.tn = tn;
+      x.ras = k * (F.A + F.B * (F.tin - (td + tn) / 2));
+      x.ost = prevOst + (x.zag || 0) - x.ras;
+      prevOst = x.ost;
+      touched++;
+    }
+    if (!touched) throw new Error("прогноз не подошёл к датам таблицы");
+
+    liveAt = new Date().toLocaleTimeString("ru-RU",
+              { hour: "2-digit", minute: "2-digit" });
+    try {
+      localStorage.dash_live = JSON.stringify(
+        { base: DASH.generated, atTime: liveAt, days: DASH.days });
+    } catch (e) { /* переполнение localStorage — переживём */ }
+    renderDash();
+  } catch (e) {
+    gen.textContent = "Не удалось обновить погоду: " + e.message;
+  }
+  btn.disabled = false;
+}
 
 // --- ввод с телефона через GitHub API ---
 const GH = `https://api.github.com/repos/${REPO}/contents/manual_entries.csv`;
