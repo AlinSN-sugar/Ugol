@@ -86,7 +86,8 @@ td.edit{text-decoration:underline dotted #a8a29e;text-underline-offset:3px;
       margin:2px;font-size:.85rem;box-shadow:0 1px 3px rgba(0,0,0,.10)}
 .scroll{max-height:46vh;overflow-y:auto;-webkit-overflow-scrolling:touch;
         border-radius:14px;box-shadow:0 1px 4px rgba(0,0,0,.10)}
-.scroll table{border-radius:0;box-shadow:none}
+.scroll table{border-radius:0;box-shadow:none;overflow:visible;
+              border-collapse:separate;border-spacing:0}
 .scroll th{position:sticky;top:0;z-index:2}
 </style>
 </head>
@@ -332,9 +333,15 @@ function renderPast() {
   </table>`;
   if (keep > 0) pastEl.scrollTop = keep;
   else {
-    const tr = pastEl.querySelector("tr.today");
-    if (tr) pastEl.scrollTop =
-      tr.offsetTop - pastEl.querySelector("th").offsetHeight;
+    // «сегодня» — самой верхней строкой (под залипающей шапкой);
+    // повтор после кадра — на случай, если вёрстка ещё не устоялась
+    const goToday = () => {
+      const tr = pastEl.querySelector("tr.today");
+      if (tr) pastEl.scrollTop = Math.max(0,
+        tr.offsetTop - pastEl.querySelector("th").offsetHeight);
+    };
+    goToday();
+    requestAnimationFrame(goToday);
   }
 }
 async function load() {
