@@ -42,10 +42,10 @@ main{flex:1;padding:14px 14px 20px}
 .card .l{font-size:.7rem;color:#5f6162;margin-top:3px;line-height:1.25;
          white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cards.b{grid-template-columns:repeat(4,1fr)}
-.cards.b .card{padding:8px 7px 10px}
-.cards.b .v{font-size:1rem}
-.cards.b .ct{font-size:.66rem}
-.cards.b .l{font-size:.62rem}
+.cards.b .card{padding:9px 6px 12px;text-align:center}
+.cards.b .ct{font-size:.66rem;gap:3px;justify-content:center}
+.cards.b .ct i{font-size:.78rem}
+.cards.b .v{font-size:1.2rem}
 h2{color:#202124;font-size:1.2rem;font-weight:500;margin:18px 0 10px;
    text-align:center}
 h2::after{content:"";display:block;width:110px;margin:7px auto 0;
@@ -274,18 +274,14 @@ function renderDash() {
   const deg = v => v != null ? Math.round(v) + "°" : "—";
   document.getElementById("boilercard").innerHTML = B ? `
     <div class="cards b">
-      <div class="card"><div class="ct"><i>♨</i>Вода</div>
-        <div class="v">${deg(B.supply_set)}</div>
-        <div class="l">уставка подачи</div></div>
+      <div class="card"><div class="ct"><i>♨</i>Отопление</div>
+        <div class="v">${deg(B.supply_set)}</div></div>
       <div class="card"><div class="ct"><i>⌂</i>Воздух</div>
-        <div class="v">${deg(B.room_set)}</div>
-        <div class="l">уставка дома</div></div>
+        <div class="v">${deg(B.room_set)}</div></div>
       <div class="card"><div class="ct"><i>▤</i>ГВС</div>
-        <div class="v">${deg(B.gvs_set)}</div>
-        <div class="l">уставка ГВС</div></div>
-      <div class="card"><div class="ct"><i>⚡</i>Мощность</div>
-        <div class="v">${B.power_max != null ? Math.round(B.power_max) + "%" : "—"}</div>
-        <div class="l">макс мощность</div></div>
+        <div class="v">${deg(B.gvs_set)}</div></div>
+      <div class="card"><div class="ct"><i>⚡</i>Мощн.</div>
+        <div class="v">${B.power_max != null ? Math.round(B.power_max) + "%" : "—"}</div></div>
     </div>` : "";
 
   // план уже пересчитан: загрузки, до которых не хватит угля, перенесены
