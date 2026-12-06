@@ -143,11 +143,6 @@ td.edit{text-decoration:underline dotted #a8a29e;text-underline-offset:3px;
 <section id="page-hist">
   <h2>История по дням (факт)</h2>
   <div id="hist"></div>
-  <h2>Точность прогноза (|прогноз − факт|)</h2>
-  <div id="acc"></div>
-  <h2>Прогнозы по запускам</h2>
-  <div id="runs"></div>
-  <p class="muted">Чем больше накопится фактов, тем честнее цифры точности.</p>
 </section>
 
 </main>
@@ -352,23 +347,6 @@ function renderHist() {
 document.getElementById("hist").addEventListener("click", e => {
   if (e.target.id === "histMore") { histAll = !histAll; renderHist(); }
 });
-
-function renderRuns() {
-  const acc = DASH.accuracy || {};
-  document.getElementById("acc").innerHTML = Object.entries(acc).map(([k, v]) =>
-    `<span class="chip">${esc(k)}: ${v[0] != null ? v[0] + "° (" + v[1] + ")" : "копится"}</span>`
-  ).join("");
-  const rows = (DASH.history || []).map(r => {
-    const fact = r.fact ? `${r.fact[0].toFixed(1)} / ${r.fact[1].toFixed(1)}` : "—";
-    const fcst = (r.fcst || []).slice(0, 3).map(([run, td, tn]) =>
-      `${td.toFixed(1)} / ${tn.toFixed(1)} <span class="muted">(${fmtDate(run)})</span>`
-    ).join("<br>") || "—";
-    return `<tr><td>${fmtDate(r.date)}</td><td>${fact}</td>
-            <td style="text-align:left">${fcst}</td></tr>`;
-  }).join("");
-  document.getElementById("runs").innerHTML = `<table>
-    <tr><th>Дата</th><th>Факт Тд/Тн</th><th>Прогнозы (запуски)</th></tr>${rows}</table>`;
-}
 async function load() {
   try {
     const r = await fetch(`dashboard.json?t=${Date.now()}`);
@@ -380,7 +358,6 @@ async function load() {
     applyEntries(await fetchEntries());
     renderDash();
     renderHist();
-    renderRuns();
   } catch (e) {
     document.getElementById("cards").innerHTML =
       `<p class="muted">Данных ещё нет — запустите obnovlenie.py на ПК.</p>`;
