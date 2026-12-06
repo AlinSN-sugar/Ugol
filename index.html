@@ -185,7 +185,31 @@ function renderDash() {
   let leftTxt = "—", leftSub = "";
   const ost = days.find(x => x.date === today) || last;
   const ost0 = ost && ost.ost != null ? ost : last;
-  if (ost0 && ras.length) {
+  // точный момент опустошения: первый день прогноза, когда расход дня
+  // превышает остаток на его начало (расход идёт равномерно по суткам)
+  let exh = null;
+  for (let i = 1; i < days.length; i++) {
+    const x = days[i], p = days[i - 1];
+    if (x.kind !== "forecast" || x.ras == null || x.ras <= 0) continue;
+    if (p.ost == null) continue;
+    const r = x.ras / 24;                       // расход за час
+    if (p.ost < 12 * r) {                       // пусто до полудня (до догрузки)
+      exh = { d: x.date, h: Math.min(11, Math.floor(p.ost / r)) };
+      break;
+    }
+    const loaded = p.ost - 12 * r + (x.zag || 0);   // остаток после 12:00
+    if (loaded < 12 * r) {                      // кончится до полуночи
+      exh = { d: x.date, h: Math.min(23, Math.floor(12 + loaded / r)) };
+      break;
+    }
+  }
+  if (exh) {
+    const hh = String(exh.h).padStart(2, "0");
+    const exhMs = new Date(exh.d + "T" + hh + ":00") - Date.now();
+    leftTxt = exhMs <= 864e5 ? "меньше суток" :
+      `${Math.floor(exhMs / 864e5)} дн.`;
+    leftSub = `≈ до ${fmtDate(exh.d)} ${hh}:00`;
+  } else if (ost0 && ras.length) {
     const left = ost0.ost / (ras.reduce((a, b) => a + b, 0) / ras.length);
     leftTxt = `${Math.floor(left)} дн.`;
     const until = new Date(Date.now() + left * 864e5);
