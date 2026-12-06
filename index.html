@@ -84,6 +84,9 @@ td.edit{text-decoration:underline dotted #a8a29e;text-underline-offset:3px;
 #dlg b{font-size:1rem}
 .chip{display:inline-block;background:#fff;border-radius:999px;padding:6px 12px;
       margin:2px;font-size:.85rem;box-shadow:0 1px 3px rgba(0,0,0,.10)}
+.scroll{max-height:46vh;overflow-y:auto;-webkit-overflow-scrolling:touch;
+        border-radius:14px;box-shadow:0 1px 4px rgba(0,0,0,.10)}
+.scroll table{border-radius:0;box-shadow:none}
 </style>
 </head>
 <body>
@@ -95,6 +98,8 @@ td.edit{text-decoration:underline dotted #a8a29e;text-underline-offset:3px;
   <div id="cards"></div>
   <div id="warn"></div>
   <div id="near"></div>
+  <h2 style="margin:16px 0 8px">Прошедшие дни</h2>
+  <div class="scroll" id="past"></div>
   <button id="refresh" style="width:100%;margin-top:14px;padding:10px;
           font-size:.95rem">⟳ Обновить погоду</button>
   <p class="muted" id="gen"></p>
@@ -140,11 +145,6 @@ td.edit{text-decoration:underline dotted #a8a29e;text-underline-offset:3px;
   </form>
 </section>
 
-<section id="page-hist">
-  <h2>История по дням (факт)</h2>
-  <div id="hist"></div>
-</section>
-
 </main>
 <div id="ov"><div id="dlg">
   <b id="dlgTitle"></b>
@@ -160,7 +160,6 @@ td.edit{text-decoration:underline dotted #a8a29e;text-underline-offset:3px;
 <nav>
 <a href="#dash" data-p="dash" class="on"><span>🔥</span>Бункер</a>
 <a href="#input" data-p="input"><span>✏️</span>Ввод</a>
-<a href="#hist" data-p="hist"><span>📊</span>История</a>
 </nav>
 </div>
 
@@ -319,34 +318,21 @@ function renderDash() {
 }
 
 // --- история ---
-let histAll = false;   // показывать весь сезон или последние 30 дней?
-const HIST_LIMIT = 30;
-
-function renderHist() {
-  // прошедшие дни — та же таблица, что в «Бункере», новые даты сверху
+function renderPast() {
+  // прошедшие дни — прокручиваемый список, новые даты сверху
   const today = new Date().toISOString().slice(0, 10);
   const fact = (DASH.days || []).filter(x => x.kind === "fact").slice().reverse();
-  const list = histAll ? fact : fact.slice(0, HIST_LIMIT);
-  document.getElementById("hist").innerHTML = `<table>
+  document.getElementById("past").innerHTML = `<table>
     <tr><th>Дата</th><th>Т° д/н</th><th>Расход</th><th>Загрузка</th><th>Остаток</th></tr>
-    ${list.map(x => {
+    ${fact.map(x => {
       const wd = new Date(x.date + "T12:00:00").getDay();
       const cls = (wd === 0 || wd === 6 ? "we " : "") +
                   (x.date === today ? "today" : "");
       return `<tr class="${cls.trim()}"><td>${fmtDate(x.date, true)}</td>
       <td>${Math.round(x.td)} / ${Math.round(x.tn)}</td>
       <td>${Math.round(x.ras)}</td><td>${Math.round(x.zag)}</td>
-      <td>${Math.round(x.ost)}</td></tr>`;}).join("")}</table>` +
-    (fact.length > HIST_LIMIT
-      ? `<button type="button" id="histMore" style="margin-top:10px;
-           padding:8px;font-size:.85rem;width:100%">` +
-         (histAll ? "Свернуть" : `Показать весь сезон (${fact.length} дн.)`) +
-         `</button>` : "");
+      <td>${Math.round(x.ost)}</td></tr>`;}).join("")}</table>`;
 }
-
-document.getElementById("hist").addEventListener("click", e => {
-  if (e.target.id === "histMore") { histAll = !histAll; renderHist(); }
-});
 async function load() {
   try {
     const r = await fetch(`dashboard.json?t=${Date.now()}`);
@@ -354,10 +340,10 @@ async function load() {
     DASH = await r.json();
     restoreLive();
     renderDash();
-    renderHist();
+    renderPast();
     applyEntries(await fetchEntries());
     renderDash();
-    renderHist();
+    renderPast();
   } catch (e) {
     document.getElementById("cards").innerHTML =
       `<p class="muted">Данных ещё нет — запустите obnovlenie.py на ПК.</p>`;
