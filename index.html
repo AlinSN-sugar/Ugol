@@ -32,7 +32,7 @@ main{flex:1;padding:14px 14px 20px}
 .cards{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;
        margin-bottom:16px}
 .card{background:#fff;border:1px solid #dfe2e7;border-radius:0;
-      padding:10px 10px 12px;text-align:left}
+      padding:10px 10px 12px;text-align:left;min-width:0}
 .card .ct{font-size:.72rem;color:#5f6162;margin-bottom:5px;
           display:flex;align-items:center;gap:5px}
 .card .ct i{font-style:normal;color:#ee8b1b;font-size:.9rem}
@@ -283,7 +283,7 @@ function renderDash() {
         <div class="l">макс ${B.power_max != null ? Math.round(B.power_max) + "%" : "—"}</div></div>
       <div class="card"><div class="ct"><i>⌂</i>В доме</div>
         <div class="v">${deg(B.room)}</div>
-        <div class="l">насос ЦО: ${esc(B.pump_co || "—").toLowerCase()}</div></div>
+        <div class="l">насос: ${esc(B.pump_co || "—").toLowerCase()}</div></div>
     </div>` : "";
 
   // план уже пересчитан: загрузки, до которых не хватит угля, перенесены
