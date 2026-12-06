@@ -173,9 +173,36 @@ show((location.hash || "#dash").slice(1));
 // --- дашборд ---
 function esc(s) { const d = document.createElement("div"); d.textContent = s; return d.innerHTML; }
 
+// план загрузок: если до дня плановой загрузки угля не хватает
+// (кончится раньше ~8:00, окно загрузки 12:00 ± 4 ч) — загрузка
+// автоматически переносится на предыдущий день, остатки пересчитываются
+function reschedulePlan() {
+  const days = DASH.days || [], moved = [];
+  for (let i = 1; i < days.length; i++) {
+    const x = days[i], p = days[i - 1];
+    if (x.kind !== "forecast" || !(x.zag > 0)) continue;
+    if (p.ost == null || x.ras == null || x.ras <= 0) continue;
+    if (p.kind === "fact") continue;        // вчера уже факт — не перенести
+    if (24 * p.ost / x.ras >= 8) continue;
+    p.zag = (p.zag || 0) + x.zag;           // перенос на день раньше
+    x.zag = 0;
+    moved.push(`${fmtDate(x.date)} → ${fmtDate(p.date)}`);
+    let prev = p;                           // цепочка остатков заново
+    for (let j = i - 1; j < days.length; j++) {
+      const y = days[j];
+      if (y.kind !== "forecast" || y.ras == null) break;
+      y.ost = prev.ost + (y.zag || 0) - y.ras;
+      prev = y;
+    }
+    i--;                                    // проверить и предыдущий день
+  }
+  return moved;
+}
+
 function renderDash() {
   const days = DASH.days || [];
   const today = new Date().toISOString().slice(0, 10);
+  const moved = reschedulePlan();
   const fact = days.filter(x => x.kind === "fact");
   const fcst = days.filter(x => x.kind === "forecast");
   const last = fact[fact.length - 1];
@@ -231,22 +258,26 @@ function renderDash() {
 
   const near = days.filter(x => x.kind === "forecast");   // жёлтые ячейки
 
-  // загрузка происходит около 12:00, но реальное время ±4 часа (8:00–16:00).
-  // Тревога только если уголь кончится раньше 8:00 дня загрузки
-  const warns = [];
+  // план уже пересчитан: загрузки, до которых не хватит угля, перенесены
+  // на день раньше; предупреждение остаётся только для «сегодня» (перенести
+  // некуда — предыдущий день уже факт)
+  const urgent = [];
   for (let i = 1; i < days.length; i++) {
     const x = days[i], p = days[i - 1];
     if (x.kind !== "forecast" || !(x.zag > 0)) continue;
-    if (p.ost == null || x.ras == null || x.ras <= 0) continue;
-    const exhH = 24 * p.ost / x.ras;          // час опустошения (без догрузки)
-    if (exhH < 8)
-      warns.push(`${fmtDate(x.date)}: угля кончится к ~` +
-        `${String(Math.floor(exhH)).padStart(2, "0")}:00 — раньше ` +
-        `допустимого окна загрузки (12:00 ± 4 ч). ` +
-        `Загрузите ${fmtDate(p.date)} днём`);
+    if (p.kind !== "fact" || p.ost == null || x.ras == null || x.ras <= 0)
+      continue;
+    if (24 * p.ost / x.ras < 8)
+      urgent.push(`${fmtDate(x.date)}: угля кончится к ~` +
+        `${String(Math.floor(24 * p.ost / x.ras)).padStart(2, "0")}:00 — ` +
+        `раньше окна загрузки (12:00 ± 4 ч). Грузите сегодня пораньше`);
   }
+  const notes = moved.map(m => `Плановая загрузка ${m} — иначе угля не ` +
+    `хватит до окна загрузки (12:00 ± 4 ч)`);
   document.getElementById("warn").innerHTML =
-    warns.map(w => `<span class="warn">⚠ ${w}</span>`).join("");
+    [...urgent.map(w => `<span class="warn">⚠ ${w}</span>`),
+     ...notes.map(n => `<span class="warn" style="background:#ecfdf5;
+        color:#065f46">ℹ ${n}</span>`)].join("");
 
   document.getElementById("near").innerHTML = `<table>
     <tr><th>Дата</th><th>Т° д/н</th><th>Расход</th><th>Загрузка</th><th>Остаток</th></tr>
