@@ -103,9 +103,8 @@ td.edit{text-decoration:underline dotted #a8a29e;text-underline-offset:3px;
   <div class="scroll" id="past"></div>
   <button id="refresh" style="width:100%;margin-top:14px;padding:10px;
           font-size:.95rem">⟳ Обновить погоду</button>
-  <p class="muted" id="gen"></p>
-  <p class="muted" style="margin-top:2px">✏️ Нажмите на «Загрузку» или
-  «Остаток» в таблице, чтобы записать значение</p>
+  <p class="muted" style="margin-top:2px">Данные также обновляются после
+  запуска obnovlenie.py на ПК</p>
   <details style="margin-top:10px">
     <summary class="muted">Настройки (токен GitHub — один раз)</summary>
     <p class="muted">Токен нужен, чтобы запись попала в репозиторий.
@@ -269,11 +268,13 @@ function renderDash() {
      ...notes.map(n => `<span class="warn" style="background:#ecfdf5;
         color:#065f46">ℹ ${n}</span>`)].join("");
 
-  document.getElementById("gen").textContent =
-    `Данные на ${fmtDate(DASH.generated.slice(0, 10))} ` +
-    `${DASH.generated.slice(11, 16)} · ` +
-    (liveAt ? `погода обновлена ${liveAt} в приложении`
-            : `обновляются после запуска obnovlenie.py на ПК`);
+  // на кнопке — момент последних данных: живое обновление погоды в
+  // приложении, если было, иначе время генерации dashboard.json
+  const when = liveAt
+    ? `${fmtDate(new Date().toISOString().slice(0, 10))} ${liveAt}`
+    : `${fmtDate(DASH.generated.slice(0, 10))} ${DASH.generated.slice(11, 16)}`;
+  document.getElementById("refresh").textContent =
+    `Данные на ${when} (обновить)`;
   document.getElementById("when").textContent =
     new Date().toLocaleDateString("ru-RU");
 }
@@ -409,15 +410,14 @@ function restoreLive() {
 document.getElementById("refresh").addEventListener("click", refreshWeather);
 
 async function refreshWeather() {
-  const btn = document.getElementById("refresh"),
-        gen = document.getElementById("gen");
+  const btn = document.getElementById("refresh");
   const P = DASH.params;
   if (!P || !P.models) {
-    gen.textContent = "Сначала один запуск obnovlenie.py на ПК (обновлённой версии).";
+    btn.textContent = "Сначала один запуск obnovlenie.py на ПК";
     return;
   }
   btn.disabled = true;
-  gen.textContent = "Обновляю прогноз погоды…";
+  btn.textContent = "Обновляю погоду…";
   try {
     const url = `https://api.open-meteo.com/v1/forecast` +
       `?latitude=${P.lat}&longitude=${P.lon}&hourly=temperature_2m` +
@@ -488,7 +488,7 @@ async function refreshWeather() {
     } catch (e) { /* переполнение localStorage — переживём */ }
     renderDash();
   } catch (e) {
-    gen.textContent = "Не удалось обновить погоду: " + e.message;
+    btn.textContent = "Не удалось: " + e.message + " — попробуйте ещё раз";
   }
   btn.disabled = false;
 }
