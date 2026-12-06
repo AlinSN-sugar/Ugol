@@ -49,6 +49,7 @@ h2{color:#202124;font-size:1.2rem;font-weight:500;margin:18px 0 10px;
    text-align:center}
 h2::after{content:"";display:block;width:110px;margin:7px auto 0;
           border-bottom:2px solid #ee8b1b}
+h3{font-size:.85rem;color:#5f6162;font-weight:600;margin:2px 0 8px}
 table{border-collapse:collapse;width:100%;background:#fff;border-radius:0;
       overflow:visible;box-shadow:none;font-size:.8rem;
       border:1px solid #dfe2e7}
@@ -110,8 +111,9 @@ td.edit{text-decoration:underline dotted #ee8b1b;text-underline-offset:3px;
 <main>
 
 <section id="page-dash" class="on">
-  <div id="cards"></div>
   <div id="boilercard"></div>
+  <h3>Текущий расход</h3>
+  <div id="cards"></div>
   <div id="warn"></div>
   <div class="scroll" id="past"></div>
   <button id="refresh" style="width:100%;margin-top:14px;padding:10px;
