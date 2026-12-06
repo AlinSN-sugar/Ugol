@@ -252,6 +252,14 @@ async function load() {
 }
 load();
 
+// дата по умолчанию — сегодняшняя (местная, не UTC)
+{
+  const t = new Date();
+  document.getElementById("d").value =
+    `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-` +
+    `${String(t.getDate()).padStart(2, "0")}`;
+}
+
 // --- обновление прогноза погоды прямо в приложении (Open-Meteo) ---
 // тот же алгоритм, что в obnovlenie.py: 5 моделей, поправка каждой к rp5,
 // медиана по часам, Тд 9–18 / Тн 21–08, расход = k·(A + B·(Tдом − Тср)).
