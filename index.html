@@ -68,10 +68,9 @@ button{background:#b45309;color:#fff;border:0;border-radius:12px;
        padding:14px;font-size:1.05rem;font-weight:700}
 button:active{background:#92400e}
 button:disabled{background:#d6d3d1}
-.ok{background:#ecfdf5;color:#065f46;border-radius:10px;padding:10px 14px;
-    font-size:.9rem}
-.err{background:#fef2f2;color:#991b1b;border-radius:10px;padding:10px 14px;
-     font-size:.9rem}
+.ok,.err{display:block;background:#ecfdf5;color:#065f46;border-radius:10px;
+    padding:10px 14px;font-size:.9rem}
+.err{background:#fef2f2;color:#991b1b}
 .muted{color:#8a8378;font-size:.85rem}
 .chip{display:inline-block;background:#fff;border-radius:999px;padding:6px 12px;
       margin:2px;font-size:.85rem;box-shadow:0 1px 3px rgba(0,0,0,.10)}
@@ -404,7 +403,7 @@ document.getElementById("f").addEventListener("submit", async e => {
       })
     });
     if (!r.ok) throw new Error(`GitHub: ${r.status}`);
-    msg.innerHTML = `<span class="ok">✔ Записано: ${v} кг, ${d}.
+    msg.innerHTML = `<span class="ok">✔ Записано: ${v} кг, ${fmtDate(d)}.
       Попадёт в таблицу при следующем запуске obnovlenie.py на ПК.</span>`;
     document.getElementById("v").value = "";
   } catch (err) {
