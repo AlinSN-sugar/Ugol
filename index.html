@@ -231,18 +231,19 @@ function renderDash() {
 
   const near = days.filter(x => x.kind === "forecast");   // жёлтые ячейки
 
-  // загрузка происходит около 12:00: если к полудню планового дня
-  // угля уже не будет — грузить накануне
+  // загрузка происходит около 12:00, но реальное время ±4 часа (8:00–16:00).
+  // Тревога только если уголь кончится раньше 8:00 дня загрузки
   const warns = [];
   for (let i = 1; i < days.length; i++) {
     const x = days[i], p = days[i - 1];
     if (x.kind !== "forecast" || !(x.zag > 0)) continue;
-    if (p.ost == null || x.ras == null) continue;
-    const atNoon = p.ost - x.ras / 2;
-    if (atNoon < 0)
-      warns.push(`${fmtDate(x.date)}: угля не хватит до полудня ` +
-        `(к 12:00 будет ≈ ${Math.round(atNoon)} кг) — ` +
-        `загрузите ${fmtDate(p.date)} днём`);
+    if (p.ost == null || x.ras == null || x.ras <= 0) continue;
+    const exhH = 24 * p.ost / x.ras;          // час опустошения (без догрузки)
+    if (exhH < 8)
+      warns.push(`${fmtDate(x.date)}: угля кончится к ~` +
+        `${String(Math.floor(exhH)).padStart(2, "0")}:00 — раньше ` +
+        `допустимого окна загрузки (12:00 ± 4 ч). ` +
+        `Загрузите ${fmtDate(p.date)} днём`);
   }
   document.getElementById("warn").innerHTML =
     warns.map(w => `<span class="warn">⚠ ${w}</span>`).join("");
