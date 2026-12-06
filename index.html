@@ -87,6 +87,7 @@ td.edit{text-decoration:underline dotted #a8a29e;text-underline-offset:3px;
 .scroll{max-height:46vh;overflow-y:auto;-webkit-overflow-scrolling:touch;
         border-radius:14px;box-shadow:0 1px 4px rgba(0,0,0,.10)}
 .scroll table{border-radius:0;box-shadow:none}
+.scroll th{position:sticky;top:0;z-index:2}
 </style>
 </head>
 <body>
@@ -304,8 +305,9 @@ function renderDash() {
 
 // --- история ---
 function renderPast() {
-  // единый прокручиваемый список: прогноз (сегодня и далее, ячейки
-  // «Загрузка»/«Остаток» нажимные) + прошедшие дни, новые даты сверху
+  // единый список по календарю: прошедшие дни → сегодня → прогноз.
+  // При открытии автопрокрутка к сегодняшнему дню; прокрутка пользователем
+  // сохраняется при перерисовке
   const today = new Date().toISOString().slice(0, 10);
   const rowOf = (x, editable) => {
     const wd = new Date(x.date + "T12:00:00").getDay();
@@ -319,13 +321,21 @@ function renderPast() {
       <td>${Math.round(x.td)} / ${Math.round(x.tn)}</td>
       <td>${Math.round(x.ras)}</td>${ed("load")}${ed("ostatok")}</tr>`;
   };
-  document.getElementById("past").innerHTML = `<table>
+  const pastEl = document.getElementById("past");
+  const keep = pastEl.scrollTop;
+  pastEl.innerHTML = `<table>
     <tr><th>Дата</th><th>Т° д/н</th><th>Расход</th><th>Загрузка</th><th>Остаток</th></tr>
+    ${(DASH.days || []).filter(x => x.kind === "fact")
+       .map(x => rowOf(x, false)).join("")}
     ${(DASH.days || []).filter(x => x.kind === "forecast")
        .map(x => rowOf(x, true)).join("")}
-    ${(DASH.days || []).filter(x => x.kind === "fact").slice().reverse()
-       .map(x => rowOf(x, false)).join("")}
   </table>`;
+  if (keep > 0) pastEl.scrollTop = keep;
+  else {
+    const tr = pastEl.querySelector("tr.today");
+    if (tr) pastEl.scrollTop =
+      tr.offsetTop - pastEl.querySelector("th").offsetHeight;
+  }
 }
 async function load() {
   try {
