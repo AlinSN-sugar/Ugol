@@ -72,6 +72,8 @@ button:disabled{background:#d6d3d1}
     padding:10px 14px;font-size:.9rem}
 .err{background:#fef2f2;color:#991b1b}
 .muted{color:#8a8378;font-size:.85rem}
+.warn{display:block;background:#fef9c3;color:#713f12;border-radius:10px;
+      padding:10px 14px;font-size:.85rem;margin:0 0 10px;line-height:1.35}
 .chip{display:inline-block;background:#fff;border-radius:999px;padding:6px 12px;
       margin:2px;font-size:.85rem;box-shadow:0 1px 3px rgba(0,0,0,.10)}
 </style>
@@ -83,6 +85,7 @@ button:disabled{background:#d6d3d1}
 
 <section id="page-dash" class="on">
   <div id="cards"></div>
+  <div id="warn"></div>
   <div id="near"></div>
   <button id="refresh" style="width:100%;margin-top:14px;padding:10px;
           font-size:.95rem">⟳ Обновить погоду</button>
@@ -107,6 +110,10 @@ button:disabled{background:#d6d3d1}
       <label>Килограммов</label>
       <input type="number" id="v" inputmode="decimal" step="1" min="1"
              placeholder="например 100">
+    </div>
+    <div id="tmrow" style="display:none">
+      <label>Время замера</label>
+      <input type="time" id="tm" value="12:00">
     </div>
     <button id="send">Записать</button>
     <div id="msg"></div>
@@ -199,6 +206,23 @@ function renderDash() {
     </div>`;
 
   const near = days.filter(x => x.kind === "forecast");   // жёлтые ячейки
+
+  // загрузка происходит около 12:00: если к полудню планового дня
+  // угля уже не будет — грузить накануне
+  const warns = [];
+  for (let i = 1; i < days.length; i++) {
+    const x = days[i], p = days[i - 1];
+    if (x.kind !== "forecast" || !(x.zag > 0)) continue;
+    if (p.ost == null || x.ras == null) continue;
+    const atNoon = p.ost - x.ras / 2;
+    if (atNoon < 0)
+      warns.push(`${fmtDate(x.date)}: угля не хватит до полудня ` +
+        `(к 12:00 будет ≈ ${Math.round(atNoon)} кг) — ` +
+        `загрузите ${fmtDate(p.date)} днём`);
+  }
+  document.getElementById("warn").innerHTML =
+    warns.map(w => `<span class="warn">⚠ ${w}</span>`).join("");
+
   document.getElementById("near").innerHTML = `<table>
     <tr><th>Дата</th><th>Т° д/н</th><th>Расход</th><th>Загрузка</th><th>Остаток</th></tr>
     ${near.map(x => {
@@ -273,15 +297,25 @@ async function fetchEntries() {
 function applyEntries(csv) {
   const rows = (csv || "").trim().split("\n").map(l => l.split(";"))
     .filter(p => p[1] === "load" || p[1] === "ostatok")
-    .map(p => ({ d: p[0], k: p[1], v: parseFloat(String(p[2]).replace(",", ".")) }))
+    .map(p => ({ d: p[0], k: p[1], v: parseFloat(String(p[2]).replace(",", ".")),
+                 h: p[3] ? parseFloat(p[3]) : 12 }))
     .filter(e => /^\d{4}-\d{2}-\d{2}$/.test(e.d) && e.v > 0);
   const days = DASH.days || [];
   if (!rows.length || !days.length) return;
-  for (const e of rows) {
+  // сначала загрузки, затем замеры (замер делают ДО загрузки)
+  for (const e of rows.filter(r => r.k === "load")) {
+    const x = days.find(y => y.date === e.d);
+    if (x) x.zag = e.v;
+  }
+  for (const e of rows.filter(r => r.k === "ostatok")) {
     const x = days.find(y => y.date === e.d);
     if (!x) continue;
-    if (e.k === "load") x.zag = e.v;
-    else { x.ost = e.v; x._man = true; }   // ручной замер — якорь
+    // замер в h:00 до загрузки → остаток на конец суток:
+    // замер + загрузка дня − расход за время от замера до полуночи
+    x.ost = x.ras != null
+      ? e.v + (x.zag || 0) - x.ras * (1 - e.h / 24)
+      : e.v;
+    x._man = true;   // ручной замер — якорь
   }
   // пересчёт остатков по цепочке: якорь — последний ручной замер,
   // если замеров нет — последний день с фактом
@@ -426,6 +460,11 @@ document.getElementById("savetoken").addEventListener("click", () => {
     `<span class="ok">Токен сохранён в этом браузере</span>`;
 });
 
+document.getElementById("kind").addEventListener("change", e => {
+  document.getElementById("tmrow").style.display =
+    e.target.value === "ostatok" ? "" : "none";
+});
+
 document.getElementById("f").addEventListener("submit", async e => {
   e.preventDefault();
   const msg = document.getElementById("msg");
@@ -443,7 +482,9 @@ document.getElementById("f").addEventListener("submit", async e => {
   btn.disabled = true;
   try {
     const { content, sha } = await ghGet();
-    const body = content + `${d};${kind};${v}\n`;
+    const tm = document.getElementById("tm").value || "12:00";
+    const body = content +
+      `${d};${kind};${v}${kind === "ostatok" ? ";" + tm : ""}\n`;
     const r = await fetch(GH, {
       method: "PUT",
       headers: { Authorization: `Bearer ${localStorage.gh_token}`,
