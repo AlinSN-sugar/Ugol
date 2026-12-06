@@ -40,6 +40,11 @@ main{flex:1;padding:14px 14px 20px}
          white-space:nowrap}
 .card .l{font-size:.7rem;color:#5f6162;margin-top:3px;line-height:1.25;
          white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brow{display:flex;justify-content:space-between;align-items:baseline;
+      padding:4px 0;border-bottom:1px solid #e7eaef;font-size:.85rem}
+.brow:last-child{border-bottom:0}
+.brow span{color:#5f6162}
+.brow b{color:#202124}
 h2{color:#202124;font-size:1.2rem;font-weight:500;margin:18px 0 10px;
    text-align:center}
 h2::after{content:"";display:block;width:110px;margin:7px auto 0;
@@ -106,6 +111,7 @@ td.edit{text-decoration:underline dotted #ee8b1b;text-underline-offset:3px;
 
 <section id="page-dash" class="on">
   <div id="cards"></div>
+  <div id="boilercard"></div>
   <div id="warn"></div>
   <div class="scroll" id="past"></div>
   <button id="refresh" style="width:100%;margin-top:14px;padding:10px;
@@ -245,6 +251,19 @@ function renderDash() {
         <div class="v">${planKg}</div>
         <div class="l">${plan ? fmtDate(plan.date) : "плана нет"}</div></div>
     </div>`;
+
+  // показания котла с control.zota.ru (если obnovlenie.py их получил)
+  const B = DASH.boiler;
+  document.getElementById("boilercard").innerHTML = B ? `
+    <div class="card" style="margin-bottom:16px">
+      <div class="ct"><i>♨</i>Котёл
+        <span style="margin-left:auto">${(B.updated || "").slice(11, 16)}</span></div>
+      <div class="brow"><span>Подача</span><b>${B.supply != null ? Math.round(B.supply) + "°C" : "—"}</b></div>
+      <div class="brow"><span>Обратка</span><b>${B.ret != null ? Math.round(B.ret) + "°C" : "—"}</b></div>
+      <div class="brow"><span>Мощность</span><b>${B.power != null ? Math.round(B.power) + "%" : "—"}</b></div>
+      <div class="brow"><span>В доме</span><b>${B.room != null ? Math.round(B.room) + "°C" : "—"}</b></div>
+      <div class="brow"><span>Насос ЦО</span><b>${esc(B.pump_co || "—")}</b></div>
+    </div>` : "";
 
   // план уже пересчитан: загрузки, до которых не хватит угля, перенесены
   // на день раньше; предупреждение остаётся только для «сегодня» (перенести

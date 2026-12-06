@@ -3041,5 +3041,22 @@
    "tin": 24.0
   },
   "fcst_days": 16
+ },
+ "boiler": {
+  "power": 53.0,
+  "power_min": 15.0,
+  "power_max": 75.0,
+  "supply": 68.0,
+  "supply_set": 70.0,
+  "ret": 63.0,
+  "room": 24.0,
+  "room_set": 25.0,
+  "street": null,
+  "pump_recirc": "Работает",
+  "pump_co": "Работает",
+  "pump_gvs": "Остановлен",
+  "gvs": 51.0,
+  "gvs_set": 50.0,
+  "updated": "2026-12-06T17:42:00"
  }
 }
