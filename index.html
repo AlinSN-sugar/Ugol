@@ -243,6 +243,7 @@ async function load() {
     if (!r.ok) throw 0;
     DASH = await r.json();
     restoreLive();
+    applyEntries(await fetchEntries());
     renderDash();
     renderHist();
   } catch (e) {
@@ -258,6 +259,46 @@ load();
   document.getElementById("d").value =
     `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-` +
     `${String(t.getDate()).padStart(2, "0")}`;
+}
+
+// --- заявки с телефона (manual_entries.csv) — показываем сразу, без ПК ---
+async function fetchEntries() {
+  try {
+    const r = await fetch(`https://raw.githubusercontent.com/${REPO}/${BRANCH}/` +
+      `manual_entries.csv?t=${Date.now()}`);
+    return r.ok ? await r.text() : "";
+  } catch (e) { return ""; }
+}
+
+function applyEntries(csv) {
+  const rows = (csv || "").trim().split("\n").map(l => l.split(";"))
+    .filter(p => p[1] === "load" || p[1] === "ostatok")
+    .map(p => ({ d: p[0], k: p[1], v: parseFloat(String(p[2]).replace(",", ".")) }))
+    .filter(e => /^\d{4}-\d{2}-\d{2}$/.test(e.d) && e.v > 0);
+  const days = DASH.days || [];
+  if (!rows.length || !days.length) return;
+  for (const e of rows) {
+    const x = days.find(y => y.date === e.d);
+    if (!x) continue;
+    if (e.k === "load") x.zag = e.v;
+    else { x.ost = e.v; x._man = true; }   // ручной замер — якорь
+  }
+  // пересчёт остатков по цепочке: якорь — последний ручной замер,
+  // если замеров нет — последний день с фактом
+  const anchors = rows.filter(e => e.k === "ostatok" &&
+                                  days.some(y => y.date === e.d))
+                      .map(e => e.d).sort();
+  const lastFact = [...days].reverse().find(y => y.kind === "fact");
+  const start = anchors.length ? anchors[anchors.length - 1] :
+                (lastFact ? lastFact.date : null);
+  if (!start) return;
+  let prev = days.find(y => y.date === start);
+  for (const x of days) {
+    if (x.date <= start) continue;
+    if (prev && prev.ost != null && x.ras != null && !x._man)
+      x.ost = prev.ost + (x.zag || 0) - x.ras;
+    prev = x;
+  }
 }
 
 // --- обновление прогноза погоды прямо в приложении (Open-Meteo) ---
@@ -334,6 +375,9 @@ async function refreshWeather() {
     const tnOf = arr => { const n = arr.filter(([h]) => h <= 8 || h >= 21);
                           return n.length ? +avg(n).toFixed(1) : null; };
 
+    // свежие заявки с телефона — до пересчёта остатков
+    applyEntries(await fetchEntries());
+
     // пересчёт: температуры, расход, каскад остатков от последнего факта
     const F = P.formula || { A: 10.08, B: 1.72, tin: 24 };
     const k = DASH.k || 1;
@@ -345,7 +389,7 @@ async function refreshWeather() {
       if (td == null || tn == null) continue;
       x.td = td; x.tn = tn;
       x.ras = k * (F.A + F.B * (F.tin - (td + tn) / 2));
-      x.ost = prevOst + (x.zag || 0) - x.ras;
+      if (!x._man) x.ost = prevOst + (x.zag || 0) - x.ras;
       prevOst = x.ost;
       touched++;
     }
