@@ -30,7 +30,7 @@ header .dot{width:12px;height:12px;border-radius:50%;background:#7cb542;
 header .when{font-size:.9rem;color:#5f6162}
 main{flex:1;padding:14px 14px 20px}
 .cards{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;
-       margin-bottom:16px}
+       margin-bottom:10px}
 .card{background:#fff;border:1px solid #dfe2e7;border-radius:0;
       padding:10px 10px 12px;text-align:left;min-width:0}
 .card .ct{font-size:.72rem;color:#5f6162;margin-bottom:5px;
@@ -50,7 +50,7 @@ h2{color:#202124;font-size:1.2rem;font-weight:500;margin:18px 0 10px;
    text-align:center}
 h2::after{content:"";display:block;width:110px;margin:7px auto 0;
           border-bottom:2px solid #ee8b1b}
-h3{font-size:.85rem;color:#5f6162;font-weight:600;margin:2px 0 8px}
+h3{font-size:.85rem;color:#5f6162;font-weight:600;margin:0 0 6px}
 table{border-collapse:collapse;width:100%;background:#fff;border-radius:0;
       overflow:visible;box-shadow:none;font-size:.8rem;
       border:1px solid #dfe2e7}
@@ -274,7 +274,7 @@ function renderDash() {
   const deg = v => v != null ? Math.round(v) + "°" : "—";
   document.getElementById("boilercard").innerHTML = B ? `
     <div class="cards b">
-      <div class="card"><div class="ct"><i>♨</i>Отопление</div>
+      <div class="card"><div class="ct"><i>♨</i>Отопл.</div>
         <div class="v">${deg(B.supply_set)}</div></div>
       <div class="card"><div class="ct"><i>⌂</i>Воздух</div>
         <div class="v">${deg(B.room_set)}</div></div>
