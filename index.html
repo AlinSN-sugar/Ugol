@@ -267,23 +267,24 @@ function renderDash() {
     </div>`;
 
   // показания котла с control.zota.ru (если obnovlenie.py их получил) —
-  // плитками в том же стиле, что «Бункер / Запас / Догрузка»
+  // плитками в том же стиле; показываем уставки (они не «протухают»),
+  // а не мгновенные значения
   const B = DASH.boiler;
   const deg = v => v != null ? Math.round(v) + "°" : "—";
   document.getElementById("boilercard").innerHTML = B ? `
     <div class="cards b">
-      <div class="card"><div class="ct"><i>♨</i>Подача</div>
-        <div class="v">${deg(B.supply)}</div>
-        <div class="l">уставка ${deg(B.supply_set)}</div></div>
-      <div class="card"><div class="ct"><i>♨</i>Обратка</div>
-        <div class="v">${deg(B.ret)}</div>
-        <div class="l">из котла</div></div>
+      <div class="card"><div class="ct"><i>♨</i>Вода</div>
+        <div class="v">${deg(B.supply_set)}</div>
+        <div class="l">уставка подачи</div></div>
+      <div class="card"><div class="ct"><i>⌂</i>Воздух</div>
+        <div class="v">${deg(B.room_set)}</div>
+        <div class="l">уставка дома</div></div>
+      <div class="card"><div class="ct"><i>▤</i>ГВС</div>
+        <div class="v">${deg(B.gvs_set)}</div>
+        <div class="l">уставка ГВС</div></div>
       <div class="card"><div class="ct"><i>⚡</i>Мощность</div>
-        <div class="v">${B.power != null ? Math.round(B.power) + "%" : "—"}</div>
-        <div class="l">макс ${B.power_max != null ? Math.round(B.power_max) + "%" : "—"}</div></div>
-      <div class="card"><div class="ct"><i>⌂</i>В доме</div>
-        <div class="v">${deg(B.room)}</div>
-        <div class="l">насос: ${esc(B.pump_co || "—").toLowerCase()}</div></div>
+        <div class="v">${B.power_max != null ? Math.round(B.power_max) + "%" : "—"}</div>
+        <div class="l">макс мощность</div></div>
     </div>` : "";
 
   // план уже пересчитан: загрузки, до которых не хватит угля, перенесены
