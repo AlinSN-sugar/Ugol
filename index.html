@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Уголь</title>
+<title>Стаканов Stakhanov № 566</title>
 <style>
 *{-webkit-tap-highlight-color:transparent;box-sizing:border-box}
 html,body{margin:0;min-height:100%}
@@ -23,7 +23,7 @@ body{font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#fff;
 header{background:#fff;color:#202124;border-bottom:1px solid #dfe2e7;
        padding:14px 16px;display:flex;justify-content:space-between;
        align-items:center}
-header b{font-size:1.25rem;font-weight:600;display:flex;align-items:center;
+header b{font-size:1rem;font-weight:600;display:flex;align-items:center;
          gap:8px}
 header .dot{width:12px;height:12px;border-radius:50%;background:#7cb542;
             display:inline-block}
@@ -101,13 +101,12 @@ td.edit{text-decoration:underline dotted #ee8b1b;text-underline-offset:3px;
 </head>
 <body>
 <div class="phone">
-<header><b>Уголь<span class="dot"></span></b><span class="when" id="when"></span></header>
+<header><b id="bname">Стаканов Stakhanov № 566<span class="dot"></span></b><span class="when" id="when"></span></header>
 <main>
 
 <section id="page-dash" class="on">
   <div id="cards"></div>
   <div id="warn"></div>
-  <h2 style="margin:16px 0 8px;text-align:center">Учет угля</h2>
   <div class="scroll" id="past"></div>
   <button id="refresh" style="width:100%;margin-top:14px;padding:10px;
           font-size:.95rem">⟳ Обновить погоду</button>
