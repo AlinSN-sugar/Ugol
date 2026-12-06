@@ -30,24 +30,25 @@ main{flex:1;padding:14px 14px 20px}
        margin-bottom:16px}
 .card{background:#fff;border-radius:16px;padding:12px 10px;text-align:center;
       box-shadow:0 1px 4px rgba(0,0,0,.10)}
-.card .v{font-size:1.15rem;font-weight:800;color:#b45309;line-height:1.25;
+.card .v{font-size:1.15rem;font-weight:800;color:#1c1917;line-height:1.25;
          white-space:nowrap}
 .card .l{font-size:.7rem;color:#8a8378;margin-top:3px;line-height:1.25}
-h2{color:#92400e;font-size:1rem;margin:18px 0 8px}
+h2{color:#1c1917;font-size:1rem;margin:18px 0 8px}
 table{border-collapse:collapse;width:100%;background:#fff;border-radius:14px;
       overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.10);font-size:.8rem}
-th,td{padding:9px 6px;text-align:right;border-bottom:1px solid #f5f5f4;
+th,td{padding:7px 6px;text-align:right;border-bottom:1px solid #f5f5f4;
       white-space:nowrap}
 th:first-child,td:first-child{text-align:left}
-th{background:#fef3c7;color:#92400e;font-weight:600;font-size:.75rem}
+th{background:#fef3c7;color:#1c1917;font-weight:600;font-size:.75rem}
 tr:last-child td{border-bottom:0}
-td.today{color:#b45309;font-weight:700}
+tr.we td{background:#eceae6}
+tr.today td{font-weight:700;color:#1c1917}
 nav{position:sticky;bottom:0;margin-top:auto;background:#fff;display:flex;
     box-shadow:0 -2px 10px rgba(0,0,0,.12);z-index:5}
 nav a{flex:1;text-align:center;text-decoration:none;color:#8a8378;
       font-size:.72rem;font-weight:600;padding:7px 0 8px}
 nav a span{display:block;font-size:1.4rem;margin-bottom:1px}
-nav a.on{color:#b45309}
+nav a.on{color:#1c1917}
 @media (max-width:400px){
   body{padding:10px 6px}
   table{font-size:.75rem}
@@ -197,11 +198,14 @@ function renderDash() {
   const near = days.filter(x => x.kind === "forecast");   // жёлтые ячейки
   document.getElementById("near").innerHTML = `<table>
     <tr><th>Дата</th><th>Т° д/н</th><th>Расход</th><th>Загрузка</th><th>Остаток</th></tr>
-    ${near.map(x => `
-      <tr><td class="${x.date === today ? "today" : ""}">${fmtDate(x.date)}${x.date === today ? " · сегодня" : ""}</td>
+    ${near.map(x => {
+      const wd = new Date(x.date + "T12:00:00").getDay();
+      const cls = (wd === 0 || wd === 6 ? "we " : "") +
+                  (x.date === today ? "today" : "");
+      return `<tr class="${cls.trim()}"><td>${fmtDate(x.date)}</td>
       <td>${Math.round(x.td)} / ${Math.round(x.tn)}</td>
       <td>${Math.round(x.ras)}</td><td>${Math.round(x.zag)}</td>
-      <td>${Math.round(x.ost)}</td></tr>`).join("")}</table>`;
+      <td>${Math.round(x.ost)}</td></tr>`;}).join("")}</table>`;
 
   document.getElementById("gen").textContent =
     `Данные на ${fmtDate(DASH.generated.slice(0, 10))} ` +
