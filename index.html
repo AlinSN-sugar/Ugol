@@ -106,44 +106,16 @@ td.edit{text-decoration:underline dotted #a8a29e;text-underline-offset:3px;
   <p class="muted" id="gen"></p>
   <p class="muted" style="margin-top:2px">✏️ Нажмите на «Загрузку» или
   «Остаток» в таблице, чтобы записать значение</p>
-</section>
-
-<section id="page-input">
-  <form id="f">
-    <h2 style="margin:0">Запись с телефона</h2>
-    <div>
-      <label>Что записать</label>
-      <select id="kind">
-        <option value="load">Загрузка угля в бункер</option>
-        <option value="ostatok">Замер остатка в бункере</option>
-      </select>
-    </div>
-    <div>
-      <label>Дата</label>
-      <input type="date" id="d">
-    </div>
-    <div>
-      <label>Килограммов</label>
-      <input type="number" id="v" inputmode="decimal" step="1" min="1"
-             placeholder="например 100">
-    </div>
-    <div id="tmrow" style="display:none">
-      <label>Время замера</label>
-      <input type="time" id="tm" value="12:00">
-    </div>
-    <button id="send">Записать</button>
-    <div id="msg"></div>
-    <details>
-      <summary class="muted">Настройки (токен GitHub — один раз)</summary>
-      <p class="muted">Токен нужен, чтобы запись попала в репозиторий.
-      Создайте на github.com токен (Settings → Developer settings →
-      Fine-grained tokens) с доступом к репозиторию Ugol и правом
-      Contents: Read and write, вставьте сюда.</p>
-      <input type="password" id="token" placeholder="github token">
-      <button type="button" id="savetoken" style="margin-top:8px">Сохранить токен</button>
-      <div id="tmsg"></div>
-    </details>
-  </form>
+  <details style="margin-top:10px">
+    <summary class="muted">Настройки (токен GitHub — один раз)</summary>
+    <p class="muted">Токен нужен, чтобы запись попала в репозиторий.
+    Создайте на github.com токен (Settings → Developer settings →
+    Fine-grained tokens) с доступом к репозиторию Ugol и правом
+    Contents: Read and write, вставьте сюда.</p>
+    <input type="password" id="token" placeholder="github token">
+    <button type="button" id="savetoken" style="margin-top:8px">Сохранить токен</button>
+    <div id="tmsg"></div>
+  </details>
 </section>
 
 </main>
@@ -160,7 +132,6 @@ td.edit{text-decoration:underline dotted #a8a29e;text-underline-offset:3px;
 </div></div>
 <nav>
 <a href="#dash" data-p="dash" class="on"><span>🔥</span>Бункер</a>
-<a href="#input" data-p="input"><span>✏️</span>Ввод</a>
 </nav>
 </div>
 
@@ -176,7 +147,9 @@ function fmtDate(iso, withYear) {
 }
 
 // --- вкладки ---
+const PAGES = new Set([...document.querySelectorAll("nav a")].map(a => a.dataset.p));
 function show(p) {
+  if (!PAGES.has(p)) p = "dash";
   document.querySelectorAll("section").forEach(s => s.classList.remove("on"));
   document.getElementById("page-" + p).classList.add("on");
   document.querySelectorAll("nav a").forEach(a =>
@@ -185,7 +158,8 @@ function show(p) {
 document.querySelectorAll("nav a").forEach(a =>
   a.addEventListener("click", e => { e.preventDefault(); show(a.dataset.p); }));
 window.addEventListener("hashchange", () =>
-  show((location.hash || "#dash").slice(1)));
+  show(PAGES.has((location.hash || "#dash").slice(1))
+    ? (location.hash || "#dash").slice(1) : "dash"));
 show((location.hash || "#dash").slice(1));
 
 // --- дашборд ---
@@ -362,14 +336,6 @@ async function load() {
 }
 load();
 
-// дата по умолчанию — сегодняшняя (местная, не UTC)
-{
-  const t = new Date();
-  document.getElementById("d").value =
-    `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-` +
-    `${String(t.getDate()).padStart(2, "0")}`;
-}
-
 // --- заявки с телефона (manual_entries.csv) — показываем сразу, без ПК ---
 async function fetchEntries() {
   try {
@@ -545,51 +511,6 @@ document.getElementById("savetoken").addEventListener("click", () => {
     `<span class="ok">Токен сохранён в этом браузере</span>`;
 });
 
-document.getElementById("kind").addEventListener("change", e => {
-  document.getElementById("tmrow").style.display =
-    e.target.value === "ostatok" ? "" : "none";
-});
-
-document.getElementById("f").addEventListener("submit", async e => {
-  e.preventDefault();
-  const msg = document.getElementById("msg");
-  const kind = document.getElementById("kind").value;
-  const d = document.getElementById("d").value;
-  const v = parseFloat(document.getElementById("v").value.replace(",", "."));
-  if (!d || !(v > 0)) {
-    msg.innerHTML = `<span class="err">Проверьте дату и число</span>`; return;
-  }
-  if (!localStorage.gh_token) {
-    msg.innerHTML = `<span class="err">Сначала сохраните токен GitHub
-      (раскройте «Настройки» ниже)</span>`; return;
-  }
-  const btn = document.getElementById("send");
-  btn.disabled = true;
-  try {
-    const { content, sha } = await ghGet();
-    const tm = document.getElementById("tm").value || "12:00";
-    const body = content +
-      `${d};${kind};${v}${kind === "ostatok" ? ";" + tm : ""}\n`;
-    const r = await fetch(GH, {
-      method: "PUT",
-      headers: { Authorization: `Bearer ${localStorage.gh_token}`,
-                 "Content-Type": "application/json" },
-      body: JSON.stringify({
-        message: `запись с телефона: ${d} ${kind} ${v}`,
-        content: btoa(unescape(encodeURIComponent(body))),
-        branch: BRANCH, sha
-      })
-    });
-    if (!r.ok) throw new Error(`GitHub: ${r.status}`);
-    msg.innerHTML = `<span class="ok">✔ Записано: ${v} кг, ${fmtDate(d)}.
-      Попадёт в таблицу при следующем запуске obnovlenie.py на ПК.</span>`;
-    document.getElementById("v").value = "";
-  } catch (err) {
-    msg.innerHTML = `<span class="err">Не отправилось: ${esc(String(err))}</span>`;
-  }
-  btn.disabled = false;
-});
-
 // --- ввод прямо в таблице: тап по ячейке «Загрузка»/«Остаток» ---
 let editD = null, editK = null;
 const ov = document.getElementById("ov");
@@ -621,7 +542,7 @@ document.getElementById("dlgSave").addEventListener("click", async () => {
   }
   if (!localStorage.gh_token) {
     msg.innerHTML = `<span class="err">Сначала сохраните токен GitHub —
-      вкладка «Ввод», раздел «Настройки»</span>`; return;
+      «Настройки» под таблицей</span>`; return;
   }
   const btn = document.getElementById("dlgSave");
   btn.disabled = true;
