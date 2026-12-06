@@ -40,11 +40,11 @@ main{flex:1;padding:14px 14px 20px}
          white-space:nowrap}
 .card .l{font-size:.7rem;color:#5f6162;margin-top:3px;line-height:1.25;
          white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.brow{display:flex;justify-content:space-between;align-items:baseline;
-      padding:4px 0;border-bottom:1px solid #e7eaef;font-size:.85rem}
-.brow:last-child{border-bottom:0}
-.brow span{color:#5f6162}
-.brow b{color:#202124}
+.cards.b{grid-template-columns:repeat(4,1fr)}
+.cards.b .card{padding:8px 7px 10px}
+.cards.b .v{font-size:1rem}
+.cards.b .ct{font-size:.66rem}
+.cards.b .l{font-size:.62rem}
 h2{color:#202124;font-size:1.2rem;font-weight:500;margin:18px 0 10px;
    text-align:center}
 h2::after{content:"";display:block;width:110px;margin:7px auto 0;
@@ -235,7 +235,19 @@ function renderDash() {
     const until = new Date(Date.now() + left * 864e5);
     leftSub = `≈ до ${until.toLocaleDateString("ru-RU")}`;
   }
-  const ostTxt = ost && ost.ost != null ? `${Math.round(ost.ost)} кг` : "—";
+  const ostEndTxt = ost && ost.ost != null ? `${Math.round(ost.ost)} кг` : "—";
+  // остаток прямо сейчас: остаток на начало суток (конец вчерашнего дня)
+  // плюс догрузка минус прошедшая доля суточного расхода; пересчитывается
+  // при каждом открытии и обновлении
+  let ostTxt = ostEndTxt;
+  const iOst = days.indexOf(ost);
+  if (ost && ost.kind === "forecast" && ost.ost != null && iOst > 0 &&
+      days[iOst - 1].ost != null) {
+    const n = new Date();
+    const hNow = n.getHours() + n.getMinutes() / 60;
+    ostTxt = `${Math.round(Math.max(0, days[iOst - 1].ost +
+      (ost.zag || 0) - (ost.ras || 0) * hNow / 24))} кг`;
+  }
   const plan = days.find(x => x.date >= today && x.zag > 0);
   const planKg = plan ? `${Math.round(plan.zag)} кг` : "—";
 
@@ -243,7 +255,7 @@ function renderDash() {
     <div class="cards">
       <div class="card"><div class="ct"><i>▮</i>Бункер</div>
         <div class="v">${ostTxt}</div>
-        <div class="l">в бункере</div></div>
+        <div class="l">в бункере сейчас</div></div>
       <div class="card"><div class="ct"><i>◷</i>Запас</div>
         <div class="v">${leftTxt}</div>
         <div class="l">${leftSub || "хватит"}</div></div>
@@ -252,17 +264,24 @@ function renderDash() {
         <div class="l">${plan ? fmtDate(plan.date) : "плана нет"}</div></div>
     </div>`;
 
-  // показания котла с control.zota.ru (если obnovlenie.py их получил)
+  // показания котла с control.zota.ru (если obnovlenie.py их получил) —
+  // плитками в том же стиле, что «Бункер / Запас / Догрузка»
   const B = DASH.boiler;
+  const deg = v => v != null ? Math.round(v) + "°" : "—";
   document.getElementById("boilercard").innerHTML = B ? `
-    <div class="card" style="margin-bottom:16px">
-      <div class="ct"><i>♨</i>Котёл
-        <span style="margin-left:auto">${(B.updated || "").slice(11, 16)}</span></div>
-      <div class="brow"><span>Подача</span><b>${B.supply != null ? Math.round(B.supply) + "°C" : "—"}</b></div>
-      <div class="brow"><span>Обратка</span><b>${B.ret != null ? Math.round(B.ret) + "°C" : "—"}</b></div>
-      <div class="brow"><span>Мощность</span><b>${B.power != null ? Math.round(B.power) + "%" : "—"}</b></div>
-      <div class="brow"><span>В доме</span><b>${B.room != null ? Math.round(B.room) + "°C" : "—"}</b></div>
-      <div class="brow"><span>Насос ЦО</span><b>${esc(B.pump_co || "—")}</b></div>
+    <div class="cards b">
+      <div class="card"><div class="ct"><i>♨</i>Подача</div>
+        <div class="v">${deg(B.supply)}</div>
+        <div class="l">уставка ${deg(B.supply_set)}</div></div>
+      <div class="card"><div class="ct"><i>♨</i>Обратка</div>
+        <div class="v">${deg(B.ret)}</div>
+        <div class="l">из котла</div></div>
+      <div class="card"><div class="ct"><i>⚡</i>Мощность</div>
+        <div class="v">${B.power != null ? Math.round(B.power) + "%" : "—"}</div>
+        <div class="l">макс ${B.power_max != null ? Math.round(B.power_max) + "%" : "—"}</div></div>
+      <div class="card"><div class="ct"><i>⌂</i>В доме</div>
+        <div class="v">${deg(B.room)}</div>
+        <div class="l">насос ЦО: ${esc(B.pump_co || "—").toLowerCase()}</div></div>
     </div>` : "";
 
   // план уже пересчитан: загрузки, до которых не хватит угля, перенесены
