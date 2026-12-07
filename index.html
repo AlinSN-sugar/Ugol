@@ -312,8 +312,29 @@ function renderDash() {
     : `${fmtDate(DASH.generated.slice(0, 10))} ${DASH.generated.slice(11, 16)}`;
   document.getElementById("refresh").textContent =
     `Данные на ${when} (обновить)`;
-  document.getElementById("when").textContent =
-    new Date().toLocaleDateString("ru-RU");
+  renderWhen();
+}
+
+// --- текущая уличная температура в шапке (вместо даты) ---
+let streetT = null;                       // null → показываем дату
+function renderWhen() {
+  document.getElementById("when").textContent = streetT != null
+    ? `${streetT > 0 ? "+" : ""}${streetT}°`
+    : new Date().toLocaleDateString("ru-RU");
+}
+async function updateStreet() {
+  const P = DASH.params;
+  if (!P || !P.lat) return;
+  try {
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast` +
+      `?latitude=${P.lat}&longitude=${P.lon}&current=temperature_2m` +
+      `&timezone=Asia%2FKrasnoyarsk`);
+    if (!r.ok) return;
+    const t = (await r.json()).current?.temperature_2m;
+    if (t == null) return;
+    streetT = Math.round(t);
+    renderWhen();
+  } catch (e) { /* нет сети — остаётся дата */ }
 }
 
 // --- история ---
@@ -367,6 +388,7 @@ async function load() {
     applyEntries(await fetchEntries());
     renderDash();
     renderPast();
+    updateStreet();
   } catch (e) {
     document.getElementById("cards").innerHTML =
       `<p class="muted">Данных ещё нет — запустите obnovlenie.py на ПК.</p>`;
@@ -532,6 +554,7 @@ async function refreshWeather() {
     } catch (e) { /* переполнение localStorage — переживём */ }
     renderDash();
     renderPast();
+    updateStreet();
   } catch (e) {
     btn.textContent = "Не удалось: " + e.message + " — попробуйте ещё раз";
   }
