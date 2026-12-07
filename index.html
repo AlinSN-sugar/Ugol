@@ -482,6 +482,18 @@ async function refreshWeather() {
   btn.disabled = true;
   btn.textContent = "Обновляю погоду…";
   try {
+    // сначала свежие данные с сервера (новый план после obnovlenie.py);
+    // если сервер ещё отдаёт старое — работаем с тем, что есть
+    try {
+      const r0 = await fetch(`dashboard.json?t=${Date.now()}`);
+      if (r0.ok) {
+        const fresh = await r0.json();
+        if (fresh.generated !== DASH.generated) {
+          DASH = fresh;
+          liveAt = null;
+        }
+      }
+    } catch (e) { /* нет связи — обновляем погоду на текущих данных */ }
     const url = `https://api.open-meteo.com/v1/forecast` +
       `?latitude=${P.lat}&longitude=${P.lon}&hourly=temperature_2m` +
       `&models=${P.models.join(",")}&timezone=Asia%2FKrasnoyarsk` +
