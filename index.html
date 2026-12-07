@@ -217,20 +217,20 @@ function renderDash() {
     if (p.ost == null) continue;
     const r = x.ras / 24;                       // расход за час
     if (p.ost < 12 * r) {                       // пусто до полудня (до догрузки)
-      exh = { d: x.date, h: Math.min(11, Math.floor(p.ost / r)) };
+      exh = { d: x.date, h: Math.max(0, Math.min(11, Math.floor(p.ost / r))) };
       break;
     }
     const loaded = p.ost - 12 * r + (x.zag || 0);   // остаток после 12:00
     if (loaded < 12 * r) {                      // кончится до полуночи
-      exh = { d: x.date, h: Math.min(23, Math.floor(12 + loaded / r)) };
+      exh = { d: x.date, h: Math.max(12, Math.min(23, Math.floor(12 + loaded / r))) };
       break;
     }
   }
   if (exh) {
     const hh = String(exh.h).padStart(2, "0");
     const exhMs = new Date(exh.d + "T" + hh + ":00") - Date.now();
-    leftTxt = exhMs <= 864e5 ? "меньше суток" :
-      `${Math.floor(exhMs / 864e5)} дн.`;
+    leftTxt = !isNaN(exhMs) && exhMs > 864e5 ?
+      `${Math.floor(exhMs / 864e5)} дн.` : "меньше суток";
     leftSub = `≈ до ${fmtDate(exh.d)} ${hh}:00`;
   } else if (ost0 && ras.length) {
     const left = ost0.ost / (ras.reduce((a, b) => a + b, 0) / ras.length);
@@ -437,7 +437,8 @@ function applyLiveDays(days) { DASH.days = days; }
 function restoreLive() {
   try {
     const saved = JSON.parse(localStorage.dash_live || "null");
-    if (saved && saved.base === DASH.generated) {
+    // v2: пересчёт с учётом загрузок прошедших дней (исправление NaN)
+    if (saved && saved.v === 2 && saved.base === DASH.generated) {
       applyLiveDays(saved.days);
       liveAt = saved.atTime;
     }
@@ -500,20 +501,26 @@ async function refreshWeather() {
     // свежие заявки с телефона — до пересчёта остатков
     applyEntries(await fetchEntries());
 
-    // пересчёт: температуры, расход, каскад остатков от последнего факта
+    // пересчёт: температуры, расход, каскад остатков от последнего факта.
+    // Важно: Open-Meteo отдаёт погоду только с сегодняшнего дня, поэтому
+    // строки прогноза за прошедшие дни (с их загрузками) остаются как есть,
+    // но их остаток ОБЯЗАН участвовать в каскаде — иначе цепочка ломается
     const F = P.formula || { A: 10.08, B: 1.72, tin: 24 };
     const k = DASH.k || 1;
     let prevOst = null, touched = 0;
     for (const x of DASH.days) {
       if (x.kind === "fact") { prevOst = x.ost; continue; }
-      if (x.kind !== "forecast" || !ens[x.date] || prevOst == null) continue;
-      const td = tdOf(ens[x.date]), tn = tnOf(ens[x.date]);
-      if (td == null || tn == null) continue;
-      x.td = td; x.tn = tn;
-      x.ras = k * (F.A + F.B * (F.tin - (td + tn) / 2));
-      if (!x._man) x.ost = prevOst + (x.zag || 0) - x.ras;
-      prevOst = x.ost;
-      touched++;
+      if (x.kind !== "forecast") continue;
+      if (ens[x.date]) {
+        const td = tdOf(ens[x.date]), tn = tnOf(ens[x.date]);
+        if (td != null && tn != null) {
+          x.td = td; x.tn = tn;
+          x.ras = k * (F.A + F.B * (F.tin - (td + tn) / 2));
+          if (!x._man) x.ost = prevOst + (x.zag || 0) - x.ras;
+          touched++;
+        }
+      }
+      if (x.ost != null) prevOst = x.ost;   // carry даже для дней без погоды
     }
     if (!touched) throw new Error("прогноз не подошёл к датам таблицы");
 
@@ -521,7 +528,7 @@ async function refreshWeather() {
               { hour: "2-digit", minute: "2-digit" });
     try {
       localStorage.dash_live = JSON.stringify(
-        { base: DASH.generated, atTime: liveAt, days: DASH.days });
+        { v: 2, base: DASH.generated, atTime: liveAt, days: DASH.days });
     } catch (e) { /* переполнение localStorage — переживём */ }
     renderDash();
   } catch (e) {
