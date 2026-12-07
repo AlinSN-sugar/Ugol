@@ -531,6 +531,7 @@ async function refreshWeather() {
         { v: 2, base: DASH.generated, atTime: liveAt, days: DASH.days });
     } catch (e) { /* переполнение localStorage — переживём */ }
     renderDash();
+    renderPast();
   } catch (e) {
     btn.textContent = "Не удалось: " + e.message + " — попробуйте ещё раз";
   }
