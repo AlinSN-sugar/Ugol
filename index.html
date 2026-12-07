@@ -27,7 +27,7 @@ header b{font-size:1rem;font-weight:600;display:flex;align-items:center;
          gap:8px}
 header .dot{width:12px;height:12px;border-radius:50%;background:#7cb542;
             display:inline-block}
-header .when{font-size:.9rem;color:#5f6162}
+header .when{font-size:1rem;color:#202124;font-weight:500}
 main{flex:1;padding:14px 14px 20px}
 .cards{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;
        margin-bottom:10px}
@@ -319,7 +319,7 @@ function renderDash() {
 let streetT = null;                       // null → показываем дату
 function renderWhen() {
   document.getElementById("when").textContent = streetT != null
-    ? `${streetT > 0 ? "+" : ""}${streetT}°`
+    ? `Сейчас на улице: ${streetT > 0 ? "+" : ""}${streetT}°`
     : new Date().toLocaleDateString("ru-RU");
 }
 async function updateStreet() {
