@@ -24,10 +24,13 @@ header{background:#fff;color:#202124;border-bottom:1px solid #dfe2e7;
        padding:14px 16px;display:flex;justify-content:space-between;
        align-items:center}
 header b{font-size:1rem;font-weight:600;display:flex;align-items:center;
-         gap:8px}
+         gap:8px;white-space:nowrap}
 header .dot{width:12px;height:12px;border-radius:50%;background:#7cb542;
             display:inline-block}
-header .when{font-size:1rem;color:#202124;font-weight:500}
+header .when{display:flex;flex-direction:column;align-items:flex-end;
+             line-height:1.15;text-align:right}
+header .when small{font-size:.62rem;color:#5f6162;font-weight:400}
+header .when b{font-size:1.05rem;font-weight:600;color:#202124}
 main{flex:1;padding:14px 14px 20px}
 .cards{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;
        margin-bottom:10px}
@@ -318,8 +321,8 @@ function renderDash() {
 // --- текущая уличная температура в шапке (вместо даты) ---
 let streetT = null;                       // null → показываем дату
 function renderWhen() {
-  document.getElementById("when").textContent = streetT != null
-    ? `Сейчас на улице: ${streetT > 0 ? "+" : ""}${streetT}°`
+  document.getElementById("when").innerHTML = streetT != null
+    ? `<small>Сейчас на улице</small><b>${streetT > 0 ? "+" : ""}${streetT}°</b>`
     : new Date().toLocaleDateString("ru-RU");
 }
 async function updateStreet() {
