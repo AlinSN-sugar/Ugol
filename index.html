@@ -211,7 +211,7 @@ function renderInfo() {
   const k = DASH.k || 1;
 
   // график: теоретическая линия ras(T) + фактические точки
-  const W = 340, H = 210, mL = 36, mB = 24, mT = 10, mR = 10;
+  const W = 340, H = 150, mL = 34, mB = 20, mT = 8, mR = 8;
   const tMin = -35, tMax = 5, rMax = Math.ceil((k * (F.A + F.B * (F.tin - tMin))) / 20) * 20;
   const X = t => mL + (t - tMin) / (tMax - tMin) * (W - mL - mR);
   const Y = r => H - mB - r / rMax * (H - mB - mT);
@@ -264,8 +264,7 @@ function renderInfo() {
       <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto">${ticks}${line}${dots}</svg>
       <div class="l" style="white-space:normal">Расход = k·(A + B·(Tдома − Тср)),
         A = ${F.A}, B = ${F.B}, Tдома = ${F.tin}°, k = ${k}.
-        Линия — расчёт по формуле, точки — факт (средняя за сутки).
-        Загружено за сезон: ${Math.round(sumZag)} кг.</div>
+        Линия — расчёт, точки — факт. Загружено за сезон: ${Math.round(sumZag)} кг.</div>
     </div>
     ${DASH.boiler && DASH.boiler.scheme_at ? `
     <div class="card" style="margin-bottom:14px">
