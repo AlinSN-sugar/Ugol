@@ -266,7 +266,16 @@ function renderInfo() {
         A = ${F.A}, B = ${F.B}, Tдома = ${F.tin}°, k = ${k}.
         Линия — расчёт по формуле, точки — факт (средняя за сутки).
         Загружено за сезон: ${Math.round(sumZag)} кг.</div>
-    </div>`;
+    </div>
+    ${DASH.boiler && DASH.boiler.scheme_at ? `
+    <div class="card" style="margin-bottom:14px">
+      <div class="ct"><i>⚙</i>Схема котла</div>
+      <img src="scheme.png?v=${encodeURIComponent(DASH.boiler.scheme_at)}"
+           style="width:100%;height:auto;margin-top:6px" alt="Схема котла">
+      <div class="l" style="white-space:normal">Снимок панели control.zota.ru,
+        обновляется при запуске obnovlenie.py
+        (${DASH.boiler.scheme_at.replace("T", " ")})</div>
+    </div>` : ""}`;
 }
 
 // --- дашборд ---
