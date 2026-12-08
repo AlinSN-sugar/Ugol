@@ -261,9 +261,9 @@ function renderInfo() {
     </div>` : ""}
     <div class="card" style="margin-bottom:14px">
       <div class="ct"><i>📈</i>Расход угля от температуры</div>
-      <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto">${ticks}${line}${dots}</svg>
-      <div class="l" style="white-space:normal">Расход = k·(A + B·(Tдома − Тср)),
-        A = ${F.A}, B = ${F.B}, Tдома = ${F.tin}°, k = ${k}.</div>
+      <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto">${ticks}${line}${dots}<text
+        x="${mL + 6}" y="${H - mB - 8}" font-size="9.5"
+        fill="#5f6162">Расход = k·(A + B·(Tдома − Тср))</text></svg>
     </div>
     ${DASH.boiler && DASH.boiler.scheme_at ? `
     <div class="card" style="margin-bottom:14px;padding:0 0 10px;position:relative">
