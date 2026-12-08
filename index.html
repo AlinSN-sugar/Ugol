@@ -194,7 +194,6 @@ function renderInfo() {
   const sumZag = facts.reduce((s, x) => s + (x.zag || 0), 0);
   const avg = withRas.length ? sumRas / withRas.length : 0;
   const cap = DASH.capacity;
-  const dens = 0.65;                       // насыпная плотность бурого угля, кг/л
   const first = facts.length ? fmtDate(facts[0].date) : "—";
   const F = DASH.params?.formula || { A: 10.08, B: 1.72, tin: 24 };
   const k = DASH.k || 1;
@@ -228,7 +227,7 @@ function renderInfo() {
     <div class="cards">
       <div class="card"><div class="ct"><i>▮</i>Бункер</div>
         <div class="v">${cap ? Math.round(cap) + " кг" : "—"}</div>
-        <div class="l">≈ ${cap ? Math.round(cap / dens) + " л" : "—"} по бурому углю</div></div>
+        <div class="l">объём бункера 630 л</div></div>
       <div class="card"><div class="ct"><i>⛽</i>Топливо</div>
         <div class="v" style="font-size:.95rem">Уголь бурый</div>
         <div class="l">~15–17 МДж/кг, 0,65 кг/л</div></div>
