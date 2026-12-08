@@ -3214,5 +3214,10 @@
    "tin": 24.0
   },
   "fcst_days": 16
+ },
+ "stock": {
+  "start": 5391,
+  "bought": 12000,
+  "bunker_l": 530
  }
 }

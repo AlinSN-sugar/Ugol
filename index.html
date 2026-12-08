@@ -44,6 +44,10 @@ main{flex:1;padding:14px 14px 20px}
          white-space:nowrap}
 .card .l{font-size:.7rem;color:#5f6162;margin-top:3px;line-height:1.25;
          white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.irow{display:flex;justify-content:space-between;align-items:baseline;
+      padding:6px 0;border-bottom:1px solid #e7eaef;font-size:.85rem}
+.irow span{color:#5f6162}
+.irow b{color:#202124}
 .cards.b{grid-template-columns:repeat(4,1fr)}
 .cards.b .card{padding:9px 6px 12px;text-align:center}
 .cards.b .ct{font-size:.66rem;gap:3px;justify-content:center}
@@ -194,6 +198,7 @@ function renderInfo() {
   const sumZag = facts.reduce((s, x) => s + (x.zag || 0), 0);
   const avg = withRas.length ? sumRas / withRas.length : 0;
   const cap = DASH.capacity;
+  const st = DASH.stock || {};
   const first = facts.length ? fmtDate(facts[0].date) : "—";
   const F = DASH.params?.formula || { A: 10.08, B: 1.72, tin: 24 };
   const k = DASH.k || 1;
@@ -227,14 +232,23 @@ function renderInfo() {
     <div class="cards">
       <div class="card"><div class="ct"><i>▮</i>Бункер</div>
         <div class="v">${cap ? Math.round(cap) + " кг" : "—"}</div>
-        <div class="l">объём бункера 630 л</div></div>
+        <div class="l">объём бункера ${st.bunker_l || 530} л</div></div>
       <div class="card"><div class="ct"><i>⛽</i>Топливо</div>
         <div class="v" style="font-size:.95rem">Уголь бурый</div>
-        <div class="l">~15–17 МДж/кг, 0,65 кг/л</div></div>
+        <div class="l">~15–17 МДж/кг</div></div>
       <div class="card"><div class="ct"><i>Σ</i>Сезон с ${first}</div>
         <div class="v">${Math.round(sumRas)} кг</div>
         <div class="l">${facts.length} дн., в среднем ${Math.round(avg)} кг/сут</div></div>
     </div>
+    ${st.start != null ? `
+    <div class="card" style="margin-bottom:14px">
+      <div class="ct"><i>⛏</i>Уголь на текущую дату</div>
+      <div class="irow"><span>Остаток на начало сезона</span><b>${st.start} кг</b></div>
+      <div class="irow"><span>Куплено (привез)</span><b>+ ${st.bought || 0} кг</b></div>
+      <div class="irow"><span>Израсходовано с ${first}</span><b>− ${Math.round(sumRas)} кг</b></div>
+      <div class="irow" style="border-bottom:0"><span>Остаток на текущую дату</span>
+        <b style="color:#ee8b1b">${(st.start || 0) + (st.bought || 0) - Math.round(sumRas)} кг</b></div>
+    </div>` : ""}
     <div class="card" style="margin-bottom:14px">
       <div class="ct"><i>📈</i>Расход угля от температуры</div>
       <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto">${ticks}${line}${dots}</svg>
