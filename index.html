@@ -264,6 +264,8 @@ function renderInfo() {
       <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto">${ticks}${line}${dots}<text
         x="${mL + 6}" y="${H - mB - 8}" font-size="9.5"
         fill="#5f6162">Расход = k·(A + B·(Tдома − Тср))</text></svg>
+      <div class="l" style="white-space:normal">A = ${F.A}, B = ${F.B},
+        Тдома = ${F.tin}°, k = ${k}.</div>
     </div>
     ${DASH.boiler && DASH.boiler.scheme_at ? `
     <div class="card" style="margin-bottom:14px;padding:0 0 10px;position:relative">
