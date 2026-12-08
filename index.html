@@ -111,7 +111,12 @@ td.edit{text-decoration:underline dotted #ee8b1b;text-underline-offset:3px;
 </head>
 <body>
 <div class="phone">
-<header><b id="bname">Zota Stakhanov 40 кВт<span class="dot"></span></b><span class="when" id="when"></span></header>
+<header><b id="bname">Zota Stakhanov 40 кВт<span class="dot"></span></b>
+  <span style="display:flex;align-items:center;gap:10px">
+    <button type="button" id="navinfo" title="Справка"
+            style="border:1px solid #dfe2e7;background:#fff;color:#202124;
+                   font-size:.95rem;padding:2px 9px;cursor:pointer">ℹ</button>
+    <span class="when" id="when"></span></span></header>
 <main>
 
 <section id="page-dash" class="on">
@@ -134,6 +139,11 @@ td.edit{text-decoration:underline dotted #ee8b1b;text-underline-offset:3px;
     <button type="button" id="savetoken" style="margin-top:8px">Сохранить токен</button>
     <div id="tmsg"></div>
   </details>
+</section>
+
+<section id="page-info">
+  <h3>Справка</h3>
+  <div id="info"></div>
 </section>
 
 </main>
@@ -161,13 +171,80 @@ function fmtDate(iso, withYear) {
   return withYear ? `${d}.${m}.${y}` : `${d}.${m}`;
 }
 
-// --- единственная страница: вкладки больше не нужны ---
+// --- страницы: дашборд и справка ---
 function show() {
-  document.querySelectorAll("section").forEach(s => s.classList.remove("on"));
-  document.getElementById("page-dash").classList.add("on");
+  const info = location.hash === "#info";
+  document.getElementById("page-dash").classList.toggle("on", !info);
+  document.getElementById("page-info").classList.toggle("on", info);
+  if (info) renderInfo();
 }
 window.addEventListener("hashchange", show);
+document.getElementById("navinfo").addEventListener("click", () => {
+  location.hash = location.hash === "#info" ? "#dash" : "#info";
+});
 show();
+
+// --- справочная вкладка ---
+function renderInfo() {
+  const el = document.getElementById("info");
+  if (!DASH || !DASH.days) { el.innerHTML = ""; return; }
+  const facts = DASH.days.filter(x => x.kind === "fact");
+  const withRas = facts.filter(x => x.ras != null);
+  const sumRas = withRas.reduce((s, x) => s + x.ras, 0);
+  const sumZag = facts.reduce((s, x) => s + (x.zag || 0), 0);
+  const avg = withRas.length ? sumRas / withRas.length : 0;
+  const cap = DASH.capacity;
+  const dens = 0.65;                       // насыпная плотность бурого угля, кг/л
+  const first = facts.length ? fmtDate(facts[0].date) : "—";
+  const F = DASH.params?.formula || { A: 10.08, B: 1.72, tin: 24 };
+  const k = DASH.k || 1;
+
+  // график: теоретическая линия ras(T) + фактические точки
+  const W = 340, H = 210, mL = 36, mB = 24, mT = 10, mR = 10;
+  const tMin = -35, tMax = 5, rMax = Math.ceil((k * (F.A + F.B * (F.tin - tMin))) / 20) * 20;
+  const X = t => mL + (t - tMin) / (tMax - tMin) * (W - mL - mR);
+  const Y = r => H - mB - r / rMax * (H - mB - mT);
+  let line = "", ticks = "";
+  for (let t = tMin; t <= tMax; t += 10) {
+    ticks += `<line x1="${X(t)}" y1="${mT}" x2="${X(t)}" y2="${H - mB}"
+      stroke="#e7eaef"/><text x="${X(t)}" y="${H - mB + 14}"
+      font-size="9" fill="#5f6162" text-anchor="middle">${t}°</text>`;
+  }
+  for (let r = 0; r <= rMax; r += 20) {
+    ticks += `<line x1="${mL}" y1="${Y(r)}" x2="${W - mR}" y2="${Y(r)}"
+      stroke="#e7eaef"/><text x="${mL - 4}" y="${Y(r) + 3}"
+      font-size="9" fill="#5f6162" text-anchor="end">${r}</text>`;
+  }
+  line = `<polyline fill="none" stroke="#ee8b1b" stroke-width="2"
+    points="${[...Array(9)].map((_, i) => {
+      const t = tMin + i * 5;
+      return `${X(t)},${Y(k * (F.A + F.B * (F.tin - t)))}`;
+    }).join(" ")}"/>`;
+  const dots = withRas.filter(x => x.td != null && x.tn != null)
+    .map(x => `<circle cx="${X((x.td + x.tn) / 2)}" cy="${Y(x.ras)}"
+      r="2.6" fill="#202124" opacity=".55"/>`).join("");
+
+  el.innerHTML = `
+    <div class="cards">
+      <div class="card"><div class="ct"><i>▮</i>Бункер</div>
+        <div class="v">${cap ? Math.round(cap) + " кг" : "—"}</div>
+        <div class="l">≈ ${cap ? Math.round(cap / dens) + " л" : "—"} по бурому углю</div></div>
+      <div class="card"><div class="ct"><i>⛽</i>Топливо</div>
+        <div class="v" style="font-size:.95rem">Уголь бурый</div>
+        <div class="l">~15–17 МДж/кг, 0,65 кг/л</div></div>
+      <div class="card"><div class="ct"><i>Σ</i>Сезон с ${first}</div>
+        <div class="v">${Math.round(sumRas)} кг</div>
+        <div class="l">${facts.length} дн., в среднем ${Math.round(avg)} кг/сут</div></div>
+    </div>
+    <div class="card" style="margin-bottom:14px">
+      <div class="ct"><i>📈</i>Расход угля от температуры</div>
+      <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto">${ticks}${line}${dots}</svg>
+      <div class="l" style="white-space:normal">Расход = k·(A + B·(Tдома − Тср)),
+        A = ${F.A}, B = ${F.B}, Tдома = ${F.tin}°, k = ${k}.
+        Линия — расчёт по формуле, точки — факт (средняя за сутки).
+        Загружено за сезон: ${Math.round(sumZag)} кг.</div>
+    </div>`;
+}
 
 // --- дашборд ---
 function esc(s) { const d = document.createElement("div"); d.textContent = s; return d.innerHTML; }
@@ -398,6 +475,7 @@ async function load() {
     renderDash();
     renderPast();
     updateStreet();
+    show();
   } catch (e) {
     document.getElementById("cards").innerHTML =
       `<p class="muted">Данных ещё нет — запустите obnovlenie.py на ПК.</p>`;
