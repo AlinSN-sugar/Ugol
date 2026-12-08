@@ -211,6 +211,7 @@ function renderDash() {
   let leftTxt = "—", leftSub = "";
   const ost = days.find(x => x.date === today) || last;
   const ost0 = ost && ost.ost != null ? ost : last;
+  const plan = days.find(x => x.date >= today && x.zag > 0);
   // точный момент опустошения: первый день прогноза, когда расход дня
   // превышает остаток на его начало (расход идёт равномерно по суткам)
   let exh = null;
@@ -229,12 +230,18 @@ function renderDash() {
       break;
     }
   }
-  if (exh) {
+  // запас — до следующей плановой загрузки; если уголь кончается раньше
+  // (а переносить уже некуда) — честно показываем момент опустошения
+  if (exh && (!plan || exh.d < plan.date)) {
     const hh = String(exh.h).padStart(2, "0");
     const exhMs = new Date(exh.d + "T" + hh + ":00") - Date.now();
     leftTxt = !isNaN(exhMs) && exhMs > 864e5 ?
       `${Math.floor(exhMs / 864e5)} дн.` : "меньше суток";
-    leftSub = `≈ до ${fmtDate(exh.d)} ${hh}:00`;
+    leftSub = `угля не хватит до ${fmtDate(exh.d)} ${hh}:00`;
+  } else if (plan) {
+    const till = new Date(plan.date + "T12:00") - Date.now();
+    leftTxt = till > 864e5 ? `${Math.floor(till / 864e5)} дн.` : "меньше суток";
+    leftSub = `≈ до ${fmtDate(plan.date)}`;
   } else if (ost0 && ras.length) {
     const left = ost0.ost / (ras.reduce((a, b) => a + b, 0) / ras.length);
     leftTxt = `${Math.floor(left)} дн.`;
@@ -254,7 +261,6 @@ function renderDash() {
     ostTxt = `${Math.round(Math.max(0, days[iOst - 1].ost +
       (ost.zag || 0) - (ost.ras || 0) * hNow / 24))} кг`;
   }
-  const plan = days.find(x => x.date >= today && x.zag > 0);
   const planKg = plan ? `${Math.round(plan.zag)} кг` : "—";
 
   document.getElementById("cards").innerHTML = `
