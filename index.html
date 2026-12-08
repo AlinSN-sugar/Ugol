@@ -263,8 +263,7 @@ function renderInfo() {
       <div class="ct"><i>📈</i>Расход угля от температуры</div>
       <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto">${ticks}${line}${dots}</svg>
       <div class="l" style="white-space:normal">Расход = k·(A + B·(Tдома − Тср)),
-        A = ${F.A}, B = ${F.B}, Tдома = ${F.tin}°, k = ${k}.
-        Линия — расчёт, точки — факт. Загружено за сезон: ${Math.round(sumZag)} кг.</div>
+        A = ${F.A}, B = ${F.B}, Tдома = ${F.tin}°, k = ${k}.</div>
     </div>
     ${DASH.boiler && DASH.boiler.scheme_at ? `
     <div class="card" style="margin-bottom:14px">
