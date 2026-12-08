@@ -53,6 +53,13 @@ main{flex:1;padding:14px 14px 20px}
 .cards.b .ct{font-size:.66rem;gap:3px;justify-content:center}
 .cards.b .ct i{font-size:.78rem}
 .cards.b .v{font-size:1.2rem}
+.cards.b .l{font-size:.6rem}
+.cards.c{grid-template-columns:repeat(3,1fr)}
+.cards.c .card{padding:9px 6px 12px;text-align:center}
+.cards.c .ct{font-size:.66rem;gap:3px;justify-content:center}
+.cards.c .ct i{font-size:.78rem}
+.cards.c .v{font-size:1.2rem}
+.cards.c .l{font-size:.6rem}
 h2{color:#202124;font-size:1.2rem;font-weight:500;margin:18px 0 10px;
    text-align:center}
 h2::after{content:"";display:block;width:110px;margin:7px auto 0;
@@ -241,13 +248,16 @@ function renderInfo() {
         <div class="l">${facts.length} дн., в среднем ${Math.round(avg)} кг/сут</div></div>
     </div>
     ${st.start != null ? `
-    <div class="card" style="margin-bottom:14px">
-      <div class="ct"><i>⛏</i>Уголь на текущую дату</div>
-      <div class="irow"><span>Остаток на начало сезона</span><b>${st.start} кг</b></div>
-      <div class="irow"><span>Куплено (привез)</span><b>+ ${st.bought || 0} кг</b></div>
-      <div class="irow"><span>Израсходовано с ${first}</span><b>− ${Math.round(sumRas)} кг</b></div>
-      <div class="irow" style="border-bottom:0"><span>Остаток на текущую дату</span>
-        <b style="color:#ee8b1b">${(st.start || 0) + (st.bought || 0) - Math.round(sumRas)} кг</b></div>
+    <div class="cards c" style="margin-bottom:14px">
+      <div class="card"><div class="ct"><i>⛏</i>Старт</div>
+        <div class="v">${st.start}</div>
+        <div class="l">на 01.09, кг</div></div>
+      <div class="card"><div class="ct"><i>+</i>Куплено</div>
+        <div class="v">${st.bought || 0}</div>
+        <div class="l">привез, кг</div></div>
+      <div class="card"><div class="ct"><i>Σ</i>Остаток</div>
+        <div class="v" style="color:#ee8b1b">${(st.start || 0) + (st.bought || 0) - Math.round(sumRas)}</div>
+        <div class="l">сейчас, кг</div></div>
     </div>` : ""}
     <div class="card" style="margin-bottom:14px">
       <div class="ct"><i>📈</i>Расход угля от температуры</div>
