@@ -238,7 +238,8 @@ function renderInfo() {
   el.innerHTML = `
     <div class="cards">
       <div class="card"><div class="ct"><i>▮</i>Бункер</div>
-        <div class="v">${st.bunker_l ? st.bunker_l + " л" : "—"}</div></div>
+        <div class="v">${cap ? Math.round(cap) + " кг" : "—"}</div>
+        <div class="l">${st.bunker_l || 530} л</div></div>
       <div class="card"><div class="ct"><i>◆</i>Топливо</div>
         <div class="v" style="font-size:.9rem;white-space:normal;
              line-height:1.1">Уголь бурый</div>
