@@ -210,9 +210,14 @@ function renderInfo() {
   const F = DASH.params?.formula || { A: 10.08, B: 1.72, tin: 24 };
   const k = DASH.k || 1;
 
-  // график: теоретическая линия ras(T) + фактические точки
+  // график: теоретическая линия ras(T) + точки факта (тёмные — текущий
+  // сезон, серые — прошлые зимы из файла, заполняют зону морозов)
   const W = 340, H = 150, mL = 34, mB = 20, mT = 8, mR = 8;
-  const tMin = -35, tMax = 5, rMax = Math.ceil((k * (F.A + F.B * (F.tin - tMin))) / 20) * 20;
+  const tMin = -40, tMax = 5;
+  const past = DASH.past || [];
+  const rTop = Math.max(k * (F.A + F.B * (F.tin - tMin)),
+    ...past.map(p => p.ras || 0), 0);
+  const rMax = Math.ceil(rTop / 20) * 20;
   const X = t => mL + (t - tMin) / (tMax - tMin) * (W - mL - mR);
   const Y = r => H - mB - r / rMax * (H - mB - mT);
   let line = "", ticks = "";
@@ -231,6 +236,10 @@ function renderInfo() {
       const t = tMin + i * 5;
       return `${X(t)},${Y(k * (F.A + F.B * (F.tin - t)))}`;
     }).join(" ")}"/>`;
+  const dotsPast = past.filter(p => p.td != null && p.tn != null &&
+      (p.td + p.tn) / 2 <= tMax)
+    .map(p => `<circle cx="${X((p.td + p.tn) / 2)}" cy="${Y(p.ras)}"
+      r="2" fill="#9aa0a6" opacity=".4"/>`).join("");
   const dots = withRas.filter(x => x.td != null && x.tn != null)
     .map(x => `<circle cx="${X((x.td + x.tn) / 2)}" cy="${Y(x.ras)}"
       r="2.6" fill="#202124" opacity=".55"/>`).join("");
@@ -262,11 +271,12 @@ function renderInfo() {
     </div>` : ""}
     <div class="card" style="margin-bottom:14px">
       <div class="ct"><i>📈</i>Расход угля от температуры</div>
-      <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto">${ticks}${line}${dots}<text
+      <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto">${ticks}${line}${dotsPast}${dots}<text
         x="${mL + 6}" y="${H - mB - 8}" font-size="9.5"
         fill="#5f6162">Расход = k·(A + B·(Tдома − Тср))</text></svg>
       <div class="l" style="white-space:normal">A = ${F.A}, B = ${F.B},
-        Тдома = ${F.tin}°, k = ${k}.</div>
+        Тдома = ${F.tin}°, k = ${k}.<br>
+        Серые точки — прошлые зимы, тёмные — текущий сезон.</div>
     </div>
     ${DASH.boiler && DASH.boiler.scheme_at ? `
     <div class="card" style="margin-bottom:14px;padding:0 0 10px;position:relative">
