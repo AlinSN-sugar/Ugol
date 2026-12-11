@@ -161,7 +161,7 @@ td.edit{text-decoration:underline dotted #ee8b1b;text-underline-offset:3px;
 <div id="ov"><div id="dlg">
   <b id="dlgTitle"></b>
   <div><label>Килограммов</label>
-    <input type="number" id="dlgV" inputmode="decimal" step="1" min="1"></div>
+    <input type="number" id="dlgV" inputmode="decimal" step="1" min="0"></div>
   <div id="dlgTmRow" style="display:none"><label>Время замера</label>
     <input type="time" id="dlgTm" value="12:00"></div>
   <button id="dlgSave">Записать</button>
@@ -542,7 +542,8 @@ function applyEntries(csv) {
     .filter(p => p[1] === "load" || p[1] === "ostatok")
     .map(p => ({ d: p[0], k: p[1], v: parseFloat(String(p[2]).replace(",", ".")),
                  h: p[3] ? parseFloat(p[3]) : 12 }))
-    .filter(e => /^\d{4}-\d{2}-\d{2}$/.test(e.d) && e.v > 0);
+    .filter(e => /^\d{4}-\d{2}-\d{2}$/.test(e.d) &&
+                 (e.k === "ostatok" ? e.v >= 0 : e.v > 0));
   const days = DASH.days || [];
   if (!rows.length || !days.length) return;
   // сначала загрузки, затем замеры (замер делают ДО загрузки)
@@ -749,8 +750,10 @@ ov.addEventListener("click", e => {
 document.getElementById("dlgSave").addEventListener("click", async () => {
   const msg = document.getElementById("dlgMsg");
   const v = parseFloat(document.getElementById("dlgV").value.replace(",", "."));
-  if (!(v > 0)) {
-    msg.innerHTML = `<span class="err">Введите число</span>`; return;
+  // остаток может быть 0 (бункер пуст), загрузка — только больше нуля
+  if (isNaN(v) || v < 0 || (editK === "load" && v === 0)) {
+    msg.innerHTML = `<span class="err">Введите число${editK === "load" ? " больше нуля" : ""}</span>`;
+    return;
   }
   if (!localStorage.gh_token) {
     msg.innerHTML = `<span class="err">Сначала сохраните токен GitHub —
