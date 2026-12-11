@@ -542,8 +542,7 @@ function applyEntries(csv) {
     .filter(p => p[1] === "load" || p[1] === "ostatok")
     .map(p => ({ d: p[0], k: p[1], v: parseFloat(String(p[2]).replace(",", ".")),
                  h: p[3] ? parseFloat(p[3]) : 12 }))
-    .filter(e => /^\d{4}-\d{2}-\d{2}$/.test(e.d) &&
-                 (e.k === "ostatok" ? e.v >= 0 : e.v > 0));
+    .filter(e => /^\d{4}-\d{2}-\d{2}$/.test(e.d) && e.v >= 0);
   const days = DASH.days || [];
   if (!rows.length || !days.length) return;
   // сначала загрузки, затем замеры (замер делают ДО загрузки)
@@ -750,10 +749,9 @@ ov.addEventListener("click", e => {
 document.getElementById("dlgSave").addEventListener("click", async () => {
   const msg = document.getElementById("dlgMsg");
   const v = parseFloat(document.getElementById("dlgV").value.replace(",", "."));
-  // остаток может быть 0 (бункер пуст), загрузка — только больше нуля
-  if (isNaN(v) || v < 0 || (editK === "load" && v === 0)) {
-    msg.innerHTML = `<span class="err">Введите число${editK === "load" ? " больше нуля" : ""}</span>`;
-    return;
+  // 0 разрешён: остаток 0 = пустой бункер, загрузка 0 = отмена ошибочной записи
+  if (isNaN(v) || v < 0) {
+    msg.innerHTML = `<span class="err">Введите число</span>`; return;
   }
   if (!localStorage.gh_token) {
     msg.innerHTML = `<span class="err">Сначала сохраните токен GitHub —
