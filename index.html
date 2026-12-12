@@ -361,9 +361,14 @@ function renderDash() {
       `${Math.floor(exhMs / 864e5)} дн.` : "меньше суток";
     leftSub = `угля не хватит до ${fmtDate(exh.d)} ${hh}:00`;
   } else if (plan) {
-    const till = new Date(plan.date + "T12:00") - Date.now();
+    let pNext = plan;
+    let till = new Date(plan.date + "T12:00") - Date.now();
+    if (till <= 0) {          // окно сегодняшней загрузки прошло (загрузились) —
+      pNext = days.find(x => x.date > plan.date && x.zag > 0) || plan;
+      till = new Date(pNext.date + "T12:00") - Date.now();
+    }
     leftTxt = till > 864e5 ? `${Math.floor(till / 864e5)} дн.` : "меньше суток";
-    leftSub = `≈ до ${fmtDate(plan.date)}`;
+    leftSub = `≈ до ${fmtDate(pNext.date)}`;
   } else if (ost0 && ras.length) {
     const left = ost0.ost / (ras.reduce((a, b) => a + b, 0) / ras.length);
     leftTxt = `${Math.floor(left)} дн.`;
