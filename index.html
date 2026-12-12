@@ -334,6 +334,12 @@ function renderDash() {
   const ost = days.find(x => x.date === today) || last;
   const ost0 = ost && ost.ost != null ? ost : last;
   const plan = days.find(x => x.date >= today && x.zag > 0);
+  // факт загрузки с телефона запускает новый отсчёт: если на плановую дату
+  // уже есть отметка «load» — следующая точка отсчёта не сегодня, а дата
+  // следующей плановой загрузки; без факта плитка честно предупреждает
+  let planShow = plan;
+  if (plan && LOAD_FACTS.has(plan.date))
+    planShow = days.find(x => x.date > plan.date && x.zag > 0) || plan;
   // точный момент опустошения: первый день прогноза, когда расход дня
   // превышает остаток на его начало (расход идёт равномерно по суткам)
   let exh = null;
@@ -354,21 +360,16 @@ function renderDash() {
   }
   // запас — до следующей плановой загрузки; если уголь кончается раньше
   // (а переносить уже некуда) — честно показываем момент опустошения
-  if (exh && (!plan || exh.d < plan.date)) {
+  if (exh && (!planShow || exh.d < planShow.date)) {
     const hh = String(exh.h).padStart(2, "0");
     const exhMs = new Date(exh.d + "T" + hh + ":00") - Date.now();
     leftTxt = !isNaN(exhMs) && exhMs > 864e5 ?
       `${Math.floor(exhMs / 864e5)} дн.` : "меньше суток";
     leftSub = `угля не хватит до ${fmtDate(exh.d)} ${hh}:00`;
-  } else if (plan) {
-    let pNext = plan;
-    let till = new Date(plan.date + "T12:00") - Date.now();
-    if (till <= 0) {          // окно сегодняшней загрузки прошло (загрузились) —
-      pNext = days.find(x => x.date > plan.date && x.zag > 0) || plan;
-      till = new Date(pNext.date + "T12:00") - Date.now();
-    }
+  } else if (planShow) {
+    const till = new Date(planShow.date + "T12:00") - Date.now();
     leftTxt = till > 864e5 ? `${Math.floor(till / 864e5)} дн.` : "меньше суток";
-    leftSub = `≈ до ${fmtDate(pNext.date)}`;
+    leftSub = `≈ до ${fmtDate(planShow.date)}`;
   } else if (ost0 && ras.length) {
     const left = ost0.ost / (ras.reduce((a, b) => a + b, 0) / ras.length);
     leftTxt = `${Math.floor(left)} дн.`;
@@ -388,7 +389,7 @@ function renderDash() {
     ostTxt = `${Math.round(Math.max(0, days[iOst - 1].ost +
       (ost.zag || 0) - (ost.ras || 0) * hNow / 24))} кг`;
   }
-  const planKg = plan ? `${Math.round(plan.zag)} кг` : "—";
+  const planKg = planShow ? `${Math.round(planShow.zag)} кг` : "—";
 
   document.getElementById("cards").innerHTML = `
     <div class="cards">
@@ -400,7 +401,7 @@ function renderDash() {
         <div class="l">${leftSub || "хватит"}</div></div>
       <div class="card"><div class="ct"><i>▤</i>Догрузка</div>
         <div class="v">${planKg}</div>
-        <div class="l">${plan ? fmtDate(plan.date) : "плана нет"}</div></div>
+        <div class="l">${planShow ? fmtDate(planShow.date) : "плана нет"}</div></div>
     </div>`;
 
   // показания котла с control.zota.ru (если obnovlenie.py их получил) —
@@ -534,6 +535,8 @@ async function load() {
 load();
 
 // --- заявки с телефона (manual_entries.csv) — показываем сразу, без ПК ---
+const LOAD_FACTS = new Set();   // дни с фактом загрузки (отметка «load»)
+
 async function fetchEntries() {
   try {
     const r = await fetch(`https://raw.githubusercontent.com/${REPO}/${BRANCH}/` +
@@ -548,6 +551,8 @@ function applyEntries(csv) {
     .map(p => ({ d: p[0], k: p[1], v: parseFloat(String(p[2]).replace(",", ".")),
                  h: p[3] ? parseFloat(p[3]) : 12 }))
     .filter(e => /^\d{4}-\d{2}-\d{2}$/.test(e.d) && e.v >= 0);
+  if (rows.length > 1) LOAD_FACTS.clear();   // полная загрузка CSV — пересобрать
+  for (const e of rows.filter(r => r.k === "load")) LOAD_FACTS.add(e.d);
   const days = DASH.days || [];
   if (!rows.length || !days.length) return;
   // сначала загрузки, затем замеры (замер делают ДО загрузки)
