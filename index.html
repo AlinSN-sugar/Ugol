@@ -294,9 +294,9 @@ function renderInfo() {
 // --- дашборд ---
 function esc(s) { const d = document.createElement("div"); d.textContent = s; return d.innerHTML; }
 
-// план загрузок: если до дня плановой загрузки угля не хватает
-// (кончится раньше ~8:00, окно загрузки 12:00 ± 4 ч) — загрузка
-// автоматически переносится на предыдущий день, остатки пересчитываются
+// план загрузок: если остаток на начало суток дня плановой загрузки
+// меньше половины суточного расхода — загрузка переносится на предыдущий
+// день, остатки пересчитываются
 function reschedulePlan() {
   const days = DASH.days || [], moved = [];
   for (let i = 1; i < days.length; i++) {
@@ -304,7 +304,7 @@ function reschedulePlan() {
     if (x.kind !== "forecast" || !(x.zag > 0)) continue;
     if (p.ost == null || x.ras == null || x.ras <= 0) continue;
     if (p.kind === "fact") continue;        // вчера уже факт — не перенести
-    if (24 * p.ost / x.ras >= 8) continue;
+    if (p.ost >= x.ras / 2) continue;       // больше половины расхода — ок
     p.zag = (p.zag || 0) + x.zag;           // перенос на день раньше
     x.zag = 0;
     moved.push(`${fmtDate(x.date)} → ${fmtDate(p.date)}`);
