@@ -549,7 +549,8 @@ function applyEntries(csv) {
   const rows = (csv || "").trim().split("\n").map(l => l.split(";"))
     .filter(p => p[1] === "load" || p[1] === "ostatok")
     .map(p => ({ d: p[0], k: p[1], v: parseFloat(String(p[2]).replace(",", ".")),
-                 h: p[3] ? parseFloat(p[3]) : 12 }))
+                 h: p[3] ? (t => { const q = t.split(":");
+                                   return (+q[0] || 0) + (+q[1] || 0) / 60; })(p[3]) : 12 }))
     .filter(e => /^\d{4}-\d{2}-\d{2}$/.test(e.d) && e.v >= 0);
   if (rows.length > 1) LOAD_FACTS.clear();   // полная загрузка CSV — пересобрать
   for (const e of rows.filter(r => r.k === "load")) LOAD_FACTS.add(e.d);
