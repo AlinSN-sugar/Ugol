@@ -174,6 +174,11 @@ td.edit{text-decoration:underline dotted #ee8b1b;text-underline-offset:3px;
 <script>
 const REPO = "AlinSN-sugar/Ugol";
 const BRANCH = "master";
+// dashboard.json берём с raw, а не с GitHub Pages: CDN Pages кэширует на
+// 10 минут и игнорирует параметр ?t — сайт показывал свежий dashboard,
+// пересчитанный по новому CSV, вместе со СТАРЫМ CSV (кэш raw 5 мин) —
+// получался «гибрид» со старой загрузкой. raw учитывает ?t в ключе кэша.
+const RAW_BASE = `https://raw.githubusercontent.com/${REPO}/${BRANCH}`;
 let DASH = null;
 let liveAt = null;   // когда погода обновлялась прямо в приложении
 
@@ -516,7 +521,7 @@ function renderPast() {
 }
 async function load() {
   try {
-    const r = await fetch(`dashboard.json?t=${Date.now()}`);
+    const r = await fetch(`${RAW_BASE}/dashboard.json?t=${Date.now()}`);
     if (!r.ok) throw 0;
     DASH = await r.json();
     restoreLive();
@@ -625,7 +630,7 @@ async function refreshWeather() {
     // сначала свежие данные с сервера (новый план после obnovlenie.py);
     // если сервер ещё отдаёт старое — работаем с тем, что есть
     try {
-      const r0 = await fetch(`dashboard.json?t=${Date.now()}`);
+      const r0 = await fetch(`${RAW_BASE}/dashboard.json?t=${Date.now()}`);
       if (r0.ok) {
         const fresh = await r0.json();
         if (fresh.generated !== DASH.generated) {
