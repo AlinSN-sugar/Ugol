@@ -543,9 +543,18 @@ load();
 const LOAD_FACTS = new Set();   // дни с фактом загрузки (отметка «load»)
 
 async function fetchEntries() {
+  // сначала GitHub API — без CDN-кэша (raw может отставать до 5 минут,
+  // из-за этого сайт смешивал свежий dashboard со старым CSV);
+  // при сбое или лимите запросов — raw как запасной путь
   try {
-    const r = await fetch(`https://raw.githubusercontent.com/${REPO}/${BRANCH}/` +
-      `manual_entries.csv?t=${Date.now()}`);
+    const r = await fetch(
+      `https://api.github.com/repos/${REPO}/${BRANCH}/contents/` +
+      `manual_entries.csv?ref=${BRANCH}&t=${Date.now()}`,
+      { headers: { Accept: "application/vnd.github.raw" } });
+    if (r.ok) return await r.text();
+  } catch (e) { /* ниже — запасной путь */ }
+  try {
+    const r = await fetch(`${RAW_BASE}/manual_entries.csv?t=${Date.now()}`);
     return r.ok ? await r.text() : "";
   } catch (e) { return ""; }
 }
@@ -585,12 +594,67 @@ function applyEntries(csv) {
   const start = anchors.length ? anchors[anchors.length - 1] :
                 (lastFact ? lastFact.date : null);
   if (!start) return;
-  let prev = days.find(y => y.date === start);
+  const today = DASH.today || new Date().toISOString().slice(0, 10);
+  const cap = DASH.capacity || 400;
+  const addDays = (iso, n) => {
+    const d = new Date(iso + "T12:00:00Z");
+    d.setUTCDate(d.getUTCDate() + n);
+    return d.toISOString().slice(0, 10);
+  };
+  const r1 = v => Math.round(v * 10) / 10;
+  // загрузки с телефона на будущие дни — ручные, план их не затирает
+  const manualFuture = new Set(
+    rows.filter(r => r.k === "load" && r.d > today).map(r => r.d));
+  // 1) цепочка до today включительно: факты, якоря, сегодня
+  let ost = null, prev = null;
   for (const x of days) {
     if (x.date <= start) continue;
-    if (prev && prev.ost != null && x.ras != null && !x._man)
+    if (x.date > today) break;
+    if (!x._man && prev && prev.ost != null && x.ras != null)
       x.ost = prev.ost + (x.zag || 0) - x.ras;
-    prev = x;
+    if (x.ost != null) { ost = x.ost; prev = x; }
+  }
+  if (ost == null || !prev) return;
+  // 2) план на будущие дни — те же правила, что в движке:
+  // день X, когда остаток на начало < расхода X, — догрузка до ёмкости
+  const plan = new Set();
+  for (const x of days) {
+    if (x.date <= today) continue;
+    if (!manualFuture.has(x.date)) x.zag = 0;   // прежний план — сброс
+    if (x.ras == null) continue;
+    if (!manualFuture.has(x.date) && ost < x.ras) {
+      x.zag = r1(cap - ost);
+      plan.add(x.date);
+    }
+    x.ost = r1(ost + (x.zag || 0) - x.ras);
+    ost = x.ost;
+  }
+  // 3) перенос загрузки на день раньше: остаток на начало < половины
+  // расхода дня загрузки (и загрузка не на сегодня/завтра)
+  for (let iter = 0; iter < 50; iter++) {
+    let shifted = false;
+    for (let i = 1; i < days.length; i++) {
+      const x = days[i], p = days[i - 1];
+      if (!plan.has(x.date) || !x.zag || p.ost == null) continue;
+      if (x.date <= addDays(today, 1)) continue;
+      if (p.ost < (x.ras || 0) / 2) {
+        p.zag = (p.zag || 0) + x.zag;
+        x.zag = 0;
+        plan.delete(x.date);
+        plan.add(p.date);
+        shifted = true;
+        break;
+      }
+    }
+    if (!shifted) break;
+    let o2 = null;
+    const curT = days.find(y => y.date === today);
+    if (curT && curT.ost != null) o2 = curT.ost;
+    for (const x of days) {
+      if (x.date <= today || x.ras == null || o2 == null) continue;
+      x.ost = r1(o2 + (x.zag || 0) - x.ras);
+      o2 = x.ost;
+    }
   }
 }
 
