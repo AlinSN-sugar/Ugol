@@ -301,28 +301,12 @@ function esc(s) { const d = document.createElement("div"); d.textContent = s; re
 
 // план загрузок: если остаток на начало суток дня плановой загрузки
 // меньше половины суточного расхода — загрузка переносится на предыдущий
-// день, остатки пересчитываются
+// день, остатки пересчитываются.
+// С переходом на облачный движок план строится только в replanDays()
+// (с защитой «не переносить на сегодня/завтра») — здесь оставлен пустым,
+// чтобы не конфликтовать с ним.
 function reschedulePlan() {
-  const days = DASH.days || [], moved = [];
-  for (let i = 1; i < days.length; i++) {
-    const x = days[i], p = days[i - 1];
-    if (x.kind !== "forecast" || !(x.zag > 0)) continue;
-    if (p.ost == null || x.ras == null || x.ras <= 0) continue;
-    if (p.kind === "fact") continue;        // вчера уже факт — не перенести
-    if (p.ost >= x.ras / 2) continue;       // больше половины расхода — ок
-    p.zag = (p.zag || 0) + x.zag;           // перенос на день раньше
-    x.zag = 0;
-    moved.push(`${fmtDate(x.date)} → ${fmtDate(p.date)}`);
-    let prev = p;                           // цепочка остатков заново
-    for (let j = i - 1; j < days.length; j++) {
-      const y = days[j];
-      if (y.kind !== "forecast" || y.ras == null) break;
-      y.ost = prev.ost + (y.zag || 0) - y.ras;
-      prev = y;
-    }
-    i--;                                    // проверить и предыдущий день
-  }
-  return moved;
+  return [];
 }
 
 function renderDash() {
@@ -541,6 +525,8 @@ load();
 
 // --- заявки с телефона (manual_entries.csv) — показываем сразу, без ПК ---
 const LOAD_FACTS = new Set();   // дни с фактом загрузки (отметка «load»)
+const MANUAL_FUTURE = new Set(); // загрузки с телефона на будущие дни —
+                                // план их не затирает (как в движке)
 
 async function fetchEntries() {
   // сначала GitHub API — без CDN-кэша (raw может отставать до 5 минут,
@@ -594,6 +580,26 @@ function applyEntries(csv) {
   const start = anchors.length ? anchors[anchors.length - 1] :
                 (lastFact ? lastFact.date : null);
   if (!start) return;
+  MANUAL_FUTURE.clear();
+  for (const r of rows) {
+    if (r.k !== "load") continue;
+    const x = days.find(y => y.date === r.d);
+    if (x && x.date > (DASH.today || "")) MANUAL_FUTURE.add(r.d);
+  }
+  replanDays();
+}
+
+// план и остатки по правилам движка (engine/raschet.py):
+//   1) цепочка остатков от последнего якоря (ручного замера) до today;
+//   2) будущие дни: день X, когда остаток на начало < расхода X, —
+//      догрузка до ёмкости бункера;
+//   3) перенос загрузки на день раньше, если остаток на начало суток
+//      меньше половины расхода дня загрузки.
+// Вызывается после применения записей с телефона и после обновления
+// погоды — сайт всегда пересчитывает план сам и не зависит от того,
+// какой план лежал в dashboard.json.
+function replanDays() {
+  const days = DASH.days || [];
   const today = DASH.today || new Date().toISOString().slice(0, 10);
   const cap = DASH.capacity || 400;
   const addDays = (iso, n) => {
@@ -602,27 +608,29 @@ function applyEntries(csv) {
     return d.toISOString().slice(0, 10);
   };
   const r1 = v => Math.round(v * 10) / 10;
-  // загрузки с телефона на будущие дни — ручные, план их не затирает
-  const manualFuture = new Set(
-    rows.filter(r => r.k === "load" && r.d > today).map(r => r.d));
-  // 1) цепочка до today включительно: факты, якоря, сегодня
+  const anchors = days.filter(x => x._man).map(x => x.date).sort();
+  const lastFact = [...days].reverse()
+    .find(y => y.kind === "fact" && y.ost != null);
+  const start = anchors.length ? anchors[anchors.length - 1] :
+                (lastFact ? lastFact.date : null);
+  if (!start) return;
+  // 1) цепочка до today включительно (день-якорь даёт начальный остаток)
   let ost = null, prev = null;
   for (const x of days) {
-    if (x.date <= start) continue;
+    if (x.date < start) continue;
     if (x.date > today) break;
     if (!x._man && prev && prev.ost != null && x.ras != null)
       x.ost = prev.ost + (x.zag || 0) - x.ras;
     if (x.ost != null) { ost = x.ost; prev = x; }
   }
   if (ost == null || !prev) return;
-  // 2) план на будущие дни — те же правила, что в движке:
-  // день X, когда остаток на начало < расхода X, — догрузка до ёмкости
+  // 2) план на будущие дни
   const plan = new Set();
   for (const x of days) {
     if (x.date <= today) continue;
-    if (!manualFuture.has(x.date)) x.zag = 0;   // прежний план — сброс
+    if (!MANUAL_FUTURE.has(x.date)) x.zag = 0;   // прежний план — сброс
     if (x.ras == null) continue;
-    if (!manualFuture.has(x.date) && ost < x.ras) {
+    if (!MANUAL_FUTURE.has(x.date) && ost < x.ras) {
       x.zag = r1(cap - ost);
       plan.add(x.date);
     }
@@ -671,8 +679,8 @@ function applyLiveDays(days) { DASH.days = days; }
 function restoreLive() {
   try {
     const saved = JSON.parse(localStorage.dash_live || "null");
-    // v2: пересчёт с учётом загрузок прошедших дней (исправление NaN)
-    if (saved && saved.v === 2 && saved.base === DASH.generated) {
+    // v3: план пересчитывается на клиенте по правилам движка
+    if (saved && saved.v === 3 && saved.base === DASH.generated) {
       applyLiveDays(saved.days);
       liveAt = saved.atTime;
     }
@@ -753,28 +761,25 @@ async function refreshWeather() {
     // но их остаток ОБЯЗАН участвовать в каскаде — иначе цепочка ломается
     const F = P.formula || { A: 10.08, B: 1.72, tin: 24 };
     const k = DASH.k || 1;
-    let prevOst = null, touched = 0;
+    let touched = 0;
     for (const x of DASH.days) {
-      if (x.kind === "fact") { prevOst = x.ost; continue; }
-      if (x.kind !== "forecast") continue;
-      if (ens[x.date]) {
-        const td = tdOf(ens[x.date]), tn = tnOf(ens[x.date]);
-        if (td != null && tn != null) {
-          x.td = td; x.tn = tn;
-          x.ras = k * (F.A + F.B * (F.tin - (td + tn) / 2));
-          if (!x._man) x.ost = prevOst + (x.zag || 0) - x.ras;
-          touched++;
-        }
-      }
-      if (x.ost != null) prevOst = x.ost;   // carry даже для дней без погоды
+      if (x.kind !== "forecast" || !ens[x.date]) continue;
+      const td = tdOf(ens[x.date]), tn = tnOf(ens[x.date]);
+      if (td == null || tn == null) continue;
+      x.td = td; x.tn = tn;
+      x.ras = k * (F.A + F.B * (F.tin - (td + tn) / 2));
+      touched++;
     }
     if (!touched) throw new Error("прогноз не подошёл к датам таблицы");
+    // план и остатки пересчитываются заново по правилам движка —
+    // с учётом обновлённых расходов
+    replanDays();
 
     liveAt = new Date().toLocaleTimeString("ru-RU",
               { hour: "2-digit", minute: "2-digit" });
     try {
       localStorage.dash_live = JSON.stringify(
-        { v: 2, base: DASH.generated, atTime: liveAt, days: DASH.days });
+        { v: 3, base: DASH.generated, atTime: liveAt, days: DASH.days });
     } catch (e) { /* переполнение localStorage — переживём */ }
     renderDash();
     renderPast();
