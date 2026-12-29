@@ -81,19 +81,38 @@ def _parse(page):
     return d
 
 
+def _login(page, timeout=60):
+    """Автовход на /Login по секретам ZOTA_USER/ZOTA_PASS."""
+    import os
+    user = os.environ.get("ZOTA_USER", "")
+    pwd = os.environ.get("ZOTA_PASS", "")
+    if not user or not pwd:
+        raise RuntimeError("нет секретов ZOTA_USER/ZOTA_PASS — вход невозможен")
+    page.fill("#inputUsername", user, timeout=timeout * 1000)
+    page.fill("#inputPassword", pwd, timeout=timeout * 1000)
+    page.get_by_role("button", name="Войти").click(timeout=timeout * 1000)
+    # после входа панель догружается — ждём исчезновения /Login
+    page.wait_for_url(lambda u: "/Login" not in u, timeout=timeout * 1000)
+
+
 def fetch_boiler(timeout=45):
-    """Возвращает dict показаний котла (или бросает исключение)."""
-    if not STATE.exists():
-        raise RuntimeError("нет сессии — секрет ZOTA_STATE не задан")
+    """Возвращает dict показаний котла (или бросает исключение).
+
+    Порядок: пробуем сохранённую сессию (STATE); если сайт отправил на
+    /Login (сессия не действует с этого IP) — входим по секретам
+    ZOTA_USER/ZOTA_PASS. Поэтому STATE может и отсутствовать.
+    """
     with sync_playwright() as pw:
         browser = pw.chromium.launch(headless=True)
-        ctx = browser.new_context(
-            storage_state=str(STATE),
-            locale="ru-RU", viewport={"width": 1280, "height": 900})
+        kw = dict(locale="ru-RU", viewport={"width": 1280, "height": 900})
+        if STATE.exists():
+            kw["storage_state"] = str(STATE)
+        ctx = browser.new_context(**kw)
         page = ctx.new_page()
         page.goto(URL, timeout=60000)
         if "/Login" in page.url:
-            raise RuntimeError("сессия истекла — обновите секрет ZOTA_STATE")
+            # сайт не пускает куки с нового IP — входим по логину/паролю
+            _login(page)
         # ждём, пока по каналу придут данные
         page.wait_for_selector(".BigCard", timeout=timeout * 1000)
         # цифры могли ещё доехать — подождём стабилизации

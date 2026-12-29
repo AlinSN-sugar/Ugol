@@ -41,6 +41,8 @@ jobs:
       - name: Сессия котла (из секрета)
         env:
           ZOTA_STATE: ${{ secrets.ZOTA_STATE }}
+          ZOTA_USER: ${{ secrets.ZOTA_USER }}
+          ZOTA_PASS: ${{ secrets.ZOTA_PASS }}
         run: |
           if [ -n "$ZOTA_STATE" ]; then
             printf '%s' "$ZOTA_STATE" > engine/zota_state.json
@@ -49,6 +51,9 @@ jobs:
           fi
 
       - name: Пересчёт
+        env:
+          ZOTA_USER: ${{ secrets.ZOTA_USER }}
+          ZOTA_PASS: ${{ secrets.ZOTA_PASS }}
         run: python engine/raschet.py
 
       - name: Публикация результатов
