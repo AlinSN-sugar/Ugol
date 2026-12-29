@@ -113,6 +113,10 @@ def fetch_boiler(timeout=120):
         if "/Login" in page.url:
             # сайт не пускает куки с нового IP — входим по логину/паролю
             _login(page)
+            # после входа открывается список котлов — идём на панель котла
+            page.goto(URL, timeout=60000)
+        if not page.url.rstrip("/").endswith("/Stakhanov/566"):
+            page.goto(URL, timeout=60000)
         # ждём, пока по каналу придут данные; карточки могут быть в DOM,
         # но скрыты — поэтому сначала ждём attached, потом visible
         try:
