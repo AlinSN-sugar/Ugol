@@ -717,6 +717,17 @@ def main() -> int:
     # калибровка k
     k = calibrate(st, today)
     st["k"] = round(k, 6)
+
+    # показания котла с control.zota.ru (engine/zota.py, Playwright);
+    # при сбое оставляем прошлые показания (со старой меткой updated)
+    try:
+        import zota
+        st["boiler"] = zota.fetch_boiler(timeout=45)
+        log("[ok] Данные котла получены: "
+            + str({kk: st["boiler"].get(kk)
+                   for kk in ("power", "supply", "ret", "room")}))
+    except Exception as e:
+        log(f"[!] Котёл пропущен: {e}")
     # погода в дни состояния
     update_weather(st, today, cache, ens, model_bias)
     # дневник прогнозов

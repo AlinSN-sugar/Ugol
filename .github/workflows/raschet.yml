@@ -33,7 +33,20 @@ jobs:
           python-version: '3.12'
 
       - name: Зависимости
-        run: pip install requests
+        run: pip install requests playwright pillow
+
+      - name: Браузер для котла (chromium)
+        run: playwright install --with-deps chromium
+
+      - name: Сессия котла (из секрета)
+        env:
+          ZOTA_STATE: ${{ secrets.ZOTA_STATE }}
+        run: |
+          if [ -n "$ZOTA_STATE" ]; then
+            printf '%s' "$ZOTA_STATE" > engine/zota_state.json
+          else
+            echo "секрет ZOTA_STATE не задан — котёл будет пропущен"
+          fi
 
       - name: Пересчёт
         run: python engine/raschet.py
