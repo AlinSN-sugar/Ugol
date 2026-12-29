@@ -722,7 +722,7 @@ def main() -> int:
     # при сбое оставляем прошлые показания (со старой меткой updated)
     try:
         import zota
-        st["boiler"] = zota.fetch_boiler(timeout=45)
+        st["boiler"] = zota.fetch_boiler(timeout=120)
         log("[ok] Данные котла получены: "
             + str({kk: st["boiler"].get(kk)
                    for kk in ("power", "supply", "ret", "room")}))

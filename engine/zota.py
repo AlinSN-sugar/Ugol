@@ -95,7 +95,7 @@ def _login(page, timeout=60):
     page.wait_for_url(lambda u: "/Login" not in u, timeout=timeout * 1000)
 
 
-def fetch_boiler(timeout=45):
+def fetch_boiler(timeout=120):
     """Возвращает dict показаний котла (или бросает исключение).
 
     Порядок: пробуем сохранённую сессию (STATE); если сайт отправил на
