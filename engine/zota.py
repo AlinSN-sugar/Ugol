@@ -113,8 +113,26 @@ def fetch_boiler(timeout=120):
         if "/Login" in page.url:
             # сайт не пускает куки с нового IP — входим по логину/паролю
             _login(page)
-        # ждём, пока по каналу придут данные
-        page.wait_for_selector(".BigCard", timeout=timeout * 1000)
+        # ждём, пока по каналу придут данные; карточки могут быть в DOM,
+        # но скрыты — поэтому сначала ждём attached, потом visible
+        try:
+            page.wait_for_selector(".BigCard", state="attached",
+                                   timeout=timeout * 1000)
+            page.wait_for_selector(".BigCard", state="visible",
+                                   timeout=20000)
+        except Exception:
+            # диагностика: что реально на странице
+            try:
+                info = page.evaluate(
+                    """() => ({url: location.href, title: document.title,
+                               cards: document.querySelectorAll('.BigCard').length,
+                               body: document.body.innerText
+                                     .replace(/\\s+/g, ' ').slice(0, 600)})""")
+                print("[zota] диагностика: " + json.dumps(info, ensure_ascii=False),
+                      flush=True)
+            except Exception as e:
+                print(f"[zota] диагностика не удалась: {e}", flush=True)
+            raise
         # цифры могли ещё доехать — подождём стабилизации
         for _ in range(10):
             data = _parse(page)
