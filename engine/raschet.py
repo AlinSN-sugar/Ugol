@@ -733,6 +733,29 @@ def main() -> int:
                    for kk in ("power", "supply", "ret", "room")}))
     except Exception as e:
         log(f"[!] Котёл пропущен: {e}")
+
+    # домашняя поправка по датчику улицы котла: датчик стоит у дома,
+    # а прогноз привязан к точке города — разница бывает до 10–15°.
+    # Накапливаем пары «датчик / прогноз в тот же час» и после 3 точек
+    # применяем медианную разницу к прогнозу (ограничение ±8°).
+    b = st.get("boiler") or {}
+    if b.get("street") is not None and \
+            str(b.get("updated", "")).startswith(today.isoformat()):
+        cur = dict(ens.get(today, [])).get(datetime.now(TZ).hour)
+        if cur is not None:
+            hist = st.setdefault("street_hist", [])
+            hist.append([today.isoformat(), b["street"], round(cur, 1)])
+            del hist[:-30]
+            offs = [s - o for _, s, o in hist]
+            if len(offs) >= 3:
+                hb = max(-8.0, min(8.0, median(offs)))
+                st["home_bias"] = round(hb, 2)
+                log(f"[ok] Домашняя поправка по датчику улицы: {hb:+.1f}° "
+                    f"(точек: {len(offs)})")
+                for d in list(ens):
+                    if d >= today:
+                        ens[d] = [(h, t + hb) for h, t in ens[d]]
+
     # погода в дни состояния
     update_weather(st, today, cache, ens, model_bias)
     # дневник прогнозов
