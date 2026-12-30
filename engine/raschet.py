@@ -22,13 +22,8 @@
   загрузить до ёмкости бункера M1; при остатке < половины расхода
   загрузка переносится на день раньше (правило сайта).
 """
-import csv
-import gzip
-import io
 import json
-import re
 import time
-import urllib.request
 from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -52,18 +47,13 @@ K_FIT_R = 0.5
 
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/126.0",
       "Accept-Language": "ru-RU,ru;q=0.9"}
-RP5_PAGE = ("https://rp5.ru/"
-            "%D0%90%D1%80%D1%85%D0%B8%D0%B2_%D0%BF%D0%BE%D0%B3%D0%BE%D0%B4%D1%8B"
-            "_%D0%B2_%D0%9A%D1%80%D0%B0%D1%81%D0%BD%D0%BE%D1%8F%D1%80%D1%81%D0%BA%D0%B5")
 OM_MODELS = ("icon_seamless", "gfs_seamless", "ecmwf_ifs025",
              "gem_seamless", "ukmo_seamless")
 
 STATE = ENG / "state.json"
-FACT_CACHE = ENG / "rp5_fact_cache.json"
 FCST_LOG = ENG / "forecast_log.json"
 K_HISTORY = ENG / "k_history.json"
 APPLIED = ENG / "applied_entries.txt"
-BIAS_CACHE = ENG / "bias_cache.txt"
 PHONE_CSV = BASE / "manual_entries.csv"
 DASH = BASE / "dashboard.json"
 
@@ -77,56 +67,26 @@ def today_local() -> date:
 
 
 # ---------------------------------------------------------------------------
-# Погода: rp5 (факт) и Open-Meteo (прогноз) — перенесено из obnovlenie.py
+# Погода: только Open-Meteo — и факт (анализ моделей + архив), и прогноз.
+# Один источник → одна шкала температур, калибровка k честная.
 # ---------------------------------------------------------------------------
-def fetch_rp5_hourly(d1: date, d2: date) -> dict:
-    """rp5 архив → {дата: [(час, T), ...]}."""
-    s = requests.Session()
-    s.headers.update(UA)
-    page = s.get(RP5_PAGE, timeout=30).text
-    m = re.search(r'name="wmo_id"[^>]*value="(\d+)"', page)
-    if not m:
-        raise RuntimeError("rp5: не нашёл wmo_id")
-    link = None
-    for attempt in range(4):
-        resp = s.post("https://rp5.ru/responses/reFileSynop.php",
-                      data={"wmo_id": m.group(1),
-                            "a_date1": d1.strftime("%d.%m.%Y"),
-                            "a_date2": d2.strftime("%d.%m.%Y"),
-                            "f_ed3": str(d1.month), "f_ed4": str(d2.month),
-                            "f_ed5": str(d2.day),
-                            "f_pe": "1", "f_pe1": "2", "lng_id": "2"},
-                      timeout=60).text
-        mm = re.search(r'href=["\']?(https://a\d+\.rp5\.ru/[^"\'>]+?\.csv\.gz)',
-                       resp)
-        if mm:
-            link = mm.group(1)
-            break
-        log(f"    rp5: попытка {attempt + 1} — сервер не отдал ссылку, пауза 30 с…")
-        time.sleep(30)
-    if not link:
-        raise RuntimeError("rp5: ссылка на архив не получена")
-    gz = s.get(link, timeout=120).content
-    text = gzip.decompress(gz).decode("utf-8", errors="replace")
-    rows = list(csv.reader(io.StringIO(text), delimiter=";"))
-    ti = None
-    for r in rows:
-        if r and r[0].startswith("Местное время"):
-            ti = r.index("T")
-            break
-    if ti is None:
-        raise RuntimeError("rp5: нет заголовка в архиве")
+def fetch_om_archive(d1: date, d2: date) -> dict:
+    """OM архив (ERA5) → {дата: [(час, T), ...]} для дней старше FACT_BACK."""
+    r = requests.get("https://archive-api.open-meteo.com/v1/archive",
+                     params={"latitude": OM_LAT, "longitude": OM_LON,
+                             "hourly": "temperature_2m",
+                             "start_date": d1.isoformat(),
+                             "end_date": d2.isoformat(),
+                             "timezone": "Asia/Krasnoyarsk"},
+                     timeout=120)
+    r.raise_for_status()
+    h = r.json()["hourly"]
     out = defaultdict(list)
-    for r in rows:
-        if not r or r[0].startswith(("#", "Местное время")):
+    for t, v in zip(h["time"], h["temperature_2m"]):
+        if v is None:
             continue
-        dt = datetime.strptime(r[0], "%d.%m.%Y %H:%M")
-        try:
-            t = float(r[ti])
-        except (ValueError, IndexError):
-            continue
-        if t > -90:
-            out[dt.date()].append((dt.hour, t))
+        d, hh = t.split("T")
+        out[date.fromisoformat(d)].append((int(hh[:2]), v))
     return dict(out)
 
 
@@ -181,68 +141,6 @@ def day_night(hours: list) -> tuple:
 
 def daily_mean(hours: list):
     return sum(t for _, t in hours) / len(hours) if hours else None
-
-
-def load_fact_cache() -> dict:
-    if FACT_CACHE.exists():
-        try:
-            raw = json.loads(FACT_CACHE.read_text(encoding="utf-8"))
-            return {date.fromisoformat(k): v for k, v in raw.items()}
-        except (ValueError, OSError):
-            pass
-    return {}
-
-
-def save_fact_cache(cache: dict) -> None:
-    raw = {d.isoformat(): v for d, v in sorted(cache.items())}
-    FACT_CACHE.write_text(json.dumps(raw, ensure_ascii=False, indent=1),
-                          encoding="utf-8")
-
-
-def update_fact_cache(today: date) -> dict:
-    """Обновить кэш факта: недостающие дни + перепроверка двух последних."""
-    cache = load_fact_cache()
-    d_from = today - timedelta(days=FACT_BACK)
-    need = [d_from + timedelta(days=i)
-            for i in range(FACT_BACK) if d_from + timedelta(days=i) < today]
-    if cache:
-        oldest = min(cache)
-        if oldest < d_from:
-            need = ([oldest + timedelta(days=i)
-                     for i in range((d_from - oldest).days)] + need)
-    missing = [d for d in need if d not in cache]
-    recent = [d for d in (today - timedelta(days=1), today - timedelta(days=2))
-              if d in cache and d not in missing]
-    fetch_days = sorted(missing + recent)
-    if not fetch_days:
-        log(f"[ok] rp5 не нужен: факт в кэше ({len(cache)} дн.)")
-        return cache
-    log(f"[i] rp5: запрашиваю {len(fetch_days)} дн. "
-        f"({fetch_days[0]:%d.%m}–{fetch_days[-1]:%d.%m})…")
-    try:
-        rp5 = fetch_rp5_hourly(fetch_days[0], fetch_days[-1])
-    except Exception as e:
-        log(f"[!] rp5 недоступен ({e}); факт берётся из кэша")
-        return cache
-    n_new = n_upd = 0
-    for d, hh in rp5.items():
-        if d >= today or len(hh) < 6:
-            continue
-        td, tn = day_night(hh)
-        if td is None or tn is None:
-            continue
-        val = [td, tn, round(daily_mean(hh), 2), len(hh)]
-        old = cache.get(d)
-        old_pts = old[3] if isinstance(old, list) and len(old) >= 4 else None
-        if old is None:
-            cache[d] = val
-            n_new += 1
-        elif old_pts is None or len(hh) >= old_pts:
-            cache[d] = val
-            n_upd += 1
-    save_fact_cache(cache)
-    log(f"[ok] rp5: новых — {n_new}, обновлено — {n_upd}, всего — {len(cache)}")
-    return cache
 
 
 def load_fcst_log() -> dict:
@@ -591,16 +489,15 @@ def recompute_chain(st: dict, today: date, k: float) -> None:
         ost = d["ost"]
 
 
-def update_weather(st: dict, today: date, cache: dict, ens: dict,
-                   model_bias: dict) -> None:
+def update_weather(st: dict, today: date, fact: dict, ens: dict) -> None:
     days_by_d = {d["date"]: d for d in st["days"]}
     win_end = today + timedelta(days=FCST_DAYS - 1)
-    # факт rp5 — в прошедшие дни
+    # факт OM (анализ моделей + архив) — в прошедшие дни
     n_fact = 0
     for d_iso, d in days_by_d.items():
         dd = date.fromisoformat(d_iso)
-        if dd < today and dd in cache:
-            td, tn = cache[dd][0], cache[dd][1]
+        if dd < today and dd in fact:
+            td, tn = fact[dd]
             if d.get("td") != td or d.get("tn") != tn:
                 n_fact += 1
             d["td"], d["tn"] = td, tn
@@ -623,8 +520,7 @@ def update_weather(st: dict, today: date, cache: dict, ens: dict,
     log(f"[ok] Погода: факт обновлён в {n_fact} дн., прогноз — {n_fcst} дн.")
 
 
-def build_dashboard(st: dict, today: date, k: float, model_bias: dict,
-                    flog: dict) -> dict:
+def build_dashboard(st: dict, today: date, k: float, flog: dict) -> dict:
     days = sorted(st["days"], key=lambda d: d["date"])
     accuracy = {}
     buckets = {"1–3 дня": (1, 3), "4–7 дней": (4, 7), "8–16 дней": (8, 16)}
@@ -663,8 +559,7 @@ def build_dashboard(st: dict, today: date, k: float, model_bias: dict,
         "params": {
             "lat": OM_LAT, "lon": OM_LON,
             "models": list(OM_MODELS),
-            "bias": {n: (round(b, 2) if b is not None else None)
-                     for n, b in model_bias.items()},
+            "bias": {},
             "formula": dict(st["formula"]),
             "fcst_days": FCST_DAYS,
         },
@@ -677,45 +572,47 @@ def main() -> int:
     st = load_state()
     flog = load_fcst_log()
 
-    # погода
-    cache = update_fact_cache(today)
+    # погода: только Open-Meteo — факт (анализ моделей + архив ERA5
+    # для дней старше FACT_BACK) и прогноз из одного источника
     log("[i] Open-Meteo: 5 моделей, прошлое + 16 дней прогноза…")
     om = fetch_om_models(past_days=FACT_BACK, fcst_days=FCST_DAYS)
     log("[ok] Модели: " + ", ".join(om))
-    # поправка моделей к факту rp5
-    d_from = today - timedelta(days=FACT_BACK)
-    model_bias = {}
-    for name, series in om.items():
-        diffs = []
-        for d in sorted(cache):
-            if d >= today or d < d_from or d not in series or len(series[d]) < 6:
-                continue
-            diffs.append(cache[d][2] - daily_mean(series[d]))
-        model_bias[name] = sum(diffs) / len(diffs) if diffs else None
-    if all(b is None for b in model_bias.values()) and BIAS_CACHE.exists():
-        b0 = float(BIAS_CACHE.read_text(encoding="ascii"))
-        model_bias = {n: b0 for n in om}
-        log(f"[ok] Поправка всех моделей из кэша: {b0:+.1f} °C")
-    else:
-        log("[ok] Поправки моделей к rp5: "
-            + ", ".join(f"{n.split('_')[0]} {model_bias[n]:+.1f}"
-                        for n in om if model_bias[n] is not None))
     hourly = defaultdict(lambda: defaultdict(list))
-    # поправка в тёплую сторону ограничена +1.5° (только для прогноза):
-    # в фронте холода модели занижают холод, и тёплая поправка опасна;
-    # в холодную сторону — без ограничений (расход лучше завысить)
-    BIAS_WARM_CAP = 1.5
     for name, series in om.items():
-        b = model_bias[name] if model_bias[name] is not None else 0.0
         for d, hh in series.items():
-            b_eff = min(b, BIAS_WARM_CAP) if d >= today else b
             for h, t in hh:
-                hourly[d][h].append(t + b_eff)
+                hourly[d][h].append(t)
     ens = {d: [(h, median(ts)) for h, ts in sorted(hh.items())]
            for d, hh in hourly.items()}
-    ens_b = [b for b in model_bias.values() if b is not None]
-    if ens_b:
-        BIAS_CACHE.write_text(f"{sum(ens_b) / len(ens_b):.2f}", encoding="ascii")
+
+    # факт OM: анализ моделей за последние FACT_BACK дней
+    d_from = today - timedelta(days=FACT_BACK)
+    fact = {}
+    for dd, hh in ens.items():
+        if dd < today and len(hh) >= 6:
+            td, tn = day_night(hh)
+            if td is not None:
+                fact[dd] = (td, tn)
+    # старые дни — из архива OM (ERA5), чтобы вся история была в одной шкале
+    if st["days"]:
+        oldest = min(date.fromisoformat(d["date"]) for d in st["days"])
+        arch_end = d_from - timedelta(days=1)
+        if oldest <= arch_end:
+            try:
+                ah = fetch_om_archive(oldest, arch_end)
+                n_arch = 0
+                for dd, hh in ah.items():
+                    if len(hh) < 6:
+                        continue
+                    td, tn = day_night(hh)
+                    if td is not None:
+                        fact[dd] = (td, tn)
+                        n_arch += 1
+                log(f"[ok] OM архив: факт по {n_arch} старым дням "
+                    f"({oldest:%d.%m}–{arch_end:%d.%m})")
+            except Exception as e:
+                log(f"[!] OM архив недоступен ({e}); "
+                    "старые дни остаются как были")
 
     # записи с телефона → состояние
     apply_entries(st, today, k=st.get("k", 1.0))
@@ -764,12 +661,11 @@ def main() -> int:
                         ens[d] = [(h, t + lb) for h, t in ens[d]]
 
     # погода в дни состояния
-    update_weather(st, today, cache, ens, model_bias)
+    update_weather(st, today, fact, ens)
     # дневник прогнозов
     days_by_d = {d["date"]: d for d in st["days"]}
-    for d, v in cache.items():
-        if d < today:
-            flog.setdefault(d.isoformat(), {})["fact"] = [v[0], v[1]]
+    for dd, (td, tn) in fact.items():
+        flog.setdefault(dd.isoformat(), {})["fact"] = [td, tn]
     for i in range(FCST_DAYS):
         dd = today + timedelta(days=i)
         if dd in ens and len(ens[dd]) >= 6:
@@ -784,7 +680,7 @@ def main() -> int:
     recompute_chain(st, today, k)
     save_state(st)
     # dashboard.json
-    dash = build_dashboard(st, today, k, model_bias, flog)
+    dash = build_dashboard(st, today, k, flog)
     DASH.write_text(json.dumps(dash, ensure_ascii=False, indent=1),
                     encoding="utf-8")
     log(f"[ok] dashboard.json обновлён (k = {round(k, 3)})")
