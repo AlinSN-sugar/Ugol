@@ -65,6 +65,14 @@ jobs:
             echo "изменений нет"
           else
             git commit -m "пересчёт $(date -u +'%d.%m.%Y %H:%M UTC')"
-            git pull --rebase origin master
+            if ! git pull --rebase origin master; then
+              # два прогона столкнулись: сгенерированные файлы — наши,
+              # они полностью пересчитываются заново каждый запуск
+              for f in $(git diff --name-only --diff-filter=U); do
+                git checkout --ours -- "$f"
+              done
+              git add -A
+              GIT_EDITOR=true git rebase --continue
+            fi
             git push
           fi
