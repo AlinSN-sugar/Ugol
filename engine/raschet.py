@@ -734,27 +734,34 @@ def main() -> int:
     except Exception as e:
         log(f"[!] Котёл пропущен: {e}")
 
-    # домашняя поправка по датчику улицы котла: датчик стоит у дома,
-    # а прогноз привязан к точке города — разница бывает до 10–15°.
-    # Накапливаем пары «датчик / прогноз в тот же час» и после 3 точек
-    # применяем медианную разницу к прогнозу (ограничение ±8°).
-    b = st.get("boiler") or {}
-    if b.get("street") is not None and \
-            str(b.get("updated", "")).startswith(today.isoformat()):
-        cur = dict(ens.get(today, [])).get(datetime.now(TZ).hour)
-        if cur is not None:
-            hist = st.setdefault("street_hist", [])
-            hist.append([today.isoformat(), b["street"], round(cur, 1)])
+    # живая поправка прогноза: текущая температура Open-Meteo (та же, что
+    # в шапке сайта) против прогноза движка на этот же час. Во время
+    # резких фронтов прогноз запаздывает — накопленную разницу (медиана,
+    # ограничение ±8°, от 3 точек) применяем к остатку прогноза.
+    try:
+        r = requests.get("https://api.open-meteo.com/v1/forecast",
+                         params={"latitude": OM_LAT, "longitude": OM_LON,
+                                 "current": "temperature_2m",
+                                 "timezone": "Asia/Krasnoyarsk"}, timeout=30)
+        cur_om = r.json().get("current", {}).get("temperature_2m")
+    except Exception as e:
+        cur_om = None
+        log(f"[!] Текущая OM недоступна: {e}")
+    if cur_om is not None:
+        fc_now = dict(ens.get(today, [])).get(datetime.now(TZ).hour)
+        if fc_now is not None:
+            hist = st.setdefault("live_hist", [])
+            hist.append([today.isoformat(), round(cur_om, 1), round(fc_now, 1)])
             del hist[:-30]
-            offs = [s - o for _, s, o in hist]
+            offs = [a - b for _, a, b in hist]
             if len(offs) >= 3:
-                hb = max(-8.0, min(8.0, median(offs)))
-                st["home_bias"] = round(hb, 2)
-                log(f"[ok] Домашняя поправка по датчику улицы: {hb:+.1f}° "
+                lb = max(-8.0, min(8.0, median(offs)))
+                st["live_bias"] = round(lb, 2)
+                log(f"[ok] Живая поправка (факт−прогноз): {lb:+.1f}° "
                     f"(точек: {len(offs)})")
                 for d in list(ens):
                     if d >= today:
-                        ens[d] = [(h, t + hb) for h, t in ens[d]]
+                        ens[d] = [(h, t + lb) for h, t in ens[d]]
 
     # погода в дни состояния
     update_weather(st, today, cache, ens, model_bias)
