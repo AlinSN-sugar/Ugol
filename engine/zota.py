@@ -27,7 +27,8 @@ FIELDS = {
     "Режим работы котла": "power",
     "Температура котла": "temps",
     "Температура помещения": "room",
-    "Температура улицы": "street",
+    "Сейчас на улице": "street",   # так карточка названа в веб-панели
+    "Температура улицы": "street", # так — в паспорте
     "Насос Рециркуляции": "pump_recirc",
     "Насос ЦО": "pump_co",
     "Насос ГВС": "pump_gvs",
@@ -66,7 +67,9 @@ def _parse(page):
             d.update(room=_num(p[1]) if len(p) > 1 else None,
                      room_set=_num(p[3]) if len(p) > 3 else None)
         elif key == "street":
-            d["street"] = _num(p[1]) if len(p) > 1 else None
+            # первое число в карточке — текущая уличная температура
+            d["street"] = next((_num(x) for x in p if _num(x) is not None),
+                               None)
         elif key == "pump_recirc":
             d["pump_recirc"] = p[p.index("Состояние насоса") + 1] \
                 if "Состояние насоса" in p else None
