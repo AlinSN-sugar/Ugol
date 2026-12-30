@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-30T08:53:10+07:00",
+ "generated": "2026-12-30T08:56:54+07:00",
  "today": "2026-12-30",
  "k": 1.101,
  "capacity": 400.0,
@@ -11714,12 +11714,12 @@
   "bunker_l": 530
  },
  "boiler": {
-  "power": 78.0,
+  "power": 72.0,
   "power_min": 15.0,
   "power_max": 100.0,
-  "supply": 72.0,
+  "supply": 73.0,
   "supply_set": 75.0,
-  "ret": 66.0,
+  "ret": 67.0,
   "room": 25.0,
   "room_set": 26.0,
   "street": null,
@@ -11728,8 +11728,8 @@
   "pump_gvs": "Остановлен",
   "gvs": 49.0,
   "gvs_set": 50.0,
-  "scheme_at": "2026-12-30T01:53:10",
-  "updated": "2026-12-30T01:53:10"
+  "scheme_at": "2026-12-30T01:56:54",
+  "updated": "2026-12-30T01:56:54"
  },
  "params": {
   "lat": 55.9505,
