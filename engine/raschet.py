@@ -701,11 +701,16 @@ def main() -> int:
             + ", ".join(f"{n.split('_')[0]} {model_bias[n]:+.1f}"
                         for n in om if model_bias[n] is not None))
     hourly = defaultdict(lambda: defaultdict(list))
+    # поправка в тёплую сторону ограничена +1.5° (только для прогноза):
+    # в фронте холода модели занижают холод, и тёплая поправка опасна;
+    # в холодную сторону — без ограничений (расход лучше завысить)
+    BIAS_WARM_CAP = 1.5
     for name, series in om.items():
         b = model_bias[name] if model_bias[name] is not None else 0.0
         for d, hh in series.items():
+            b_eff = min(b, BIAS_WARM_CAP) if d >= today else b
             for h, t in hh:
-                hourly[d][h].append(t + b)
+                hourly[d][h].append(t + b_eff)
     ens = {d: [(h, median(ts)) for h, ts in sorted(hh.items())]
            for d, hh in hourly.items()}
     ens_b = [b for b in model_bias.values() if b is not None]
